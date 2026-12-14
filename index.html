@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fox Trivia</title>
-<meta name="claude:search" content="A trivia game site built from an archive of weekly pub-quiz question sets. Players pull a random question, play through a category round, or browse every past trivia night by date, typing answers that are checked with typo-tolerant matching and tracking their score and streak. Music rounds play short song clips to name the song and artist. Bold cobalt-blue game-show style with large question cards; like a pub quiz or Jeopardy practice tool.">
+<meta name="claude:search" content="A trivia game site built from an archive of weekly pub-quiz question sets. Players pull a random question, play through a category round, or browse every past trivia night by date, typing answers that are checked with typo-tolerant matching and tracking their score and streak. Music rounds play short song clips to name the song and artist, picture rounds show outlines, symbols and logos, and each question has a report-a-problem button. Bold cobalt-blue game-show style with large question cards; like a pub quiz or Jeopardy practice tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -97,6 +97,21 @@ main{padding-block:clamp(20px,3vw,40px) 60px}
 .match{display:block;font-size:13px;color:var(--mut);margin-top:4px}
 .match.warn{color:var(--bad)}
 .alink{color:var(--mut);font-size:14px}
+.qimg{display:block;max-width:100%;max-height:280px;object-fit:contain;background:#fff;border-radius:14px;padding:10px;border:1px solid var(--line);align-self:flex-start}
+.thumb{display:block;max-width:160px;max-height:110px;object-fit:contain;background:#fff;border-radius:8px;padding:4px;border:1px solid var(--line);margin:2px 0 4px}
+.cite{justify-content:space-between}
+.rep{background:none;border:0;color:var(--mut);font:inherit;font-size:14px;text-decoration:underline;padding:6px 0;min-height:32px}
+.rep:hover{color:var(--ink)}
+dialog{border:0;border-radius:20px;padding:0;max-width:min(540px,calc(100vw - 32px));width:100%;background:var(--card);color:var(--ink);box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(8,14,46,.55)}
+.dlg{padding:22px;display:grid;gap:14px}
+.dlg h3{font-size:22px}
+.reasons{display:grid;gap:6px}
+.reasons label{display:flex;gap:10px;align-items:center;min-height:40px;padding:6px 12px;border:2px solid var(--line);border-radius:12px;cursor:pointer}
+.reasons label:has(input:checked){border-color:var(--cob2)}
+.reasons input{width:18px;height:18px;accent-color:var(--cob2)}
+.dlg textarea{font:inherit;font-size:16px;min-height:90px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.dlg pre{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:12px;font-size:13px;max-height:200px;overflow:auto;margin:0}
 .tienote{margin:0;background:var(--volt);color:var(--voltInk);border-radius:12px;padding:10px 14px;font-size:15px}
 .cite{margin-top:auto;color:var(--mut);font-size:14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 .cite a{color:inherit}
@@ -204,10 +219,10 @@ footer{color:var(--mut);font-size:14px;padding-block:24px 40px;border-top:1px so
 
  <section class="view" id="v-category" hidden>
   <div class="tools">
-   <input type="search" id="c-q" placeholder="Search categories, e.g. homophones, music, geography" aria-label="Search categories">
+   <input type="search" id="c-q" placeholder="Search, e.g. homophones, sports, geography" aria-label="Search categories">
   </div>
-  <h2 class="sec">Recurring categories</h2>
-  <p class="muted" style="margin:-6px 0 14px">Every question from every night with this category, shuffled.</p>
+  <h2 class="sec">Topics</h2>
+  <p class="muted" style="margin:-6px 0 14px">Every question on a topic from every night, shuffled.</p>
   <div class="grid" id="c-groups"></div>
   <h2 class="sec" style="margin-top:34px">Single rounds</h2>
   <p class="muted" style="margin:-6px 0 14px">One category from one night, in the original order.</p>
@@ -234,7 +249,17 @@ footer{color:var(--mut);font-size:14px;padding-block:24px 40px;border-top:1px so
 
 </div></main>
 
-<footer class="band"><div class="wrap">Written by Fox. Questions come from the host docs of each trivia night; a few that are missing an answer or rely on a picture are left out of play but still listed in the archive. Song clips are 30-second previews from Apple Music.</div></footer>
+<dialog id="rep-dlg" aria-labelledby="rep-h"><form class="dlg" id="rep-form" method="dialog">
+  <h3 id="rep-h">Report a problem</h3>
+  <p class="muted" id="rep-what" style="margin:-6px 0 0"></p>
+  <div class="reasons" id="rep-reasons"></div>
+  <label class="lab" for="rep-txt">Details (optional)</label>
+  <textarea id="rep-txt" placeholder="e.g. the answer should be Lake Baikal, not Lake Bikal"></textarea>
+  <div id="rep-out" hidden></div>
+  <div class="row"><button class="btn main" type="submit" id="rep-go">Send report</button><button class="btn" type="button" id="rep-x">Cancel</button></div>
+</form></dialog>
+
+<footer class="band"><div class="wrap">Written by Fox. Questions come from the host docs of each trivia night; a few that are missing an answer are left out of play but still listed in the archive. Spot a mistake? Use Report a problem on any question. Song clips are 30-second previews from Apple Music.</div></footer>
 
 <script src="matcher.js"></script>
 <script src="clips.js"></script>
@@ -287,11 +312,25 @@ function nextRandom() {
   let pick; do { pick = p[Math.floor(Math.random() * p.length)]; } while (p.length > 1 && cur && pick === cur);
   cur = pick; result = null; render();
 }
-let deckTheme = '', deckPts = 0, deckMax = 0, themeStage = null, deckMusic = false;
-function startDeck(items, name, theme) {
-  mode = 'deck'; deck = items; idx = 0; roundName = name;
+let deckPts = 0, deckMax = 0, deckMusic = false;
+// after the last song of a complete music round, add a "guess the theme" step
+function withThemes(items) {
+  const out = [];
+  items.forEach((x, i) => {
+    out.push(x);
+    const nx = items[i + 1];
+    if (x.music && x.sec.theme && (!nx || nx.sec !== x.sec)) {
+      const inDeck = items.filter(y => y.sec === x.sec).length, total = ALL.filter(y => y.sec === x.sec && y.ok).length;
+      if (inDeck === total) out.push({ theme: true, set: x.set, sec: x.sec, label: `${x.sec.num} theme`, t: {} });
+    }
+  });
+  return out;
+}
+function startDeck(items, name) {
+  items = items.filter(x => !x.theme);
+  mode = 'deck'; deck = withThemes(items); idx = 0; roundName = name;
   deckMusic = items.length > 0 && items.every(x => x.music);
-  deckTheme = theme || ''; deckPts = 0; deckMax = 0; themeStage = null;
+  deckPts = 0; deckMax = 0;
   if (deckMusic) items.slice(0, 3).forEach(x => Clips.find(x.q).catch(() => {}));
   $('#p-round').hidden = false; $('#p-opts').hidden = true;
   cur = deck[0]; result = null; render();
@@ -301,7 +340,6 @@ function next() {
   if (mode === 'random') return nextRandom();
   idx++; cur = deck[idx] || null;
   if (deckMusic) deck.slice(idx + 1, idx + 3).forEach(x => Clips.find(x.q).catch(() => {}));
-  if (!cur && deckTheme && !themeStage) themeStage = { done: false };
   render();
 }
 let result = null; // {ok, input, res, gaveUp, prevStreak, fixed}
@@ -309,7 +347,7 @@ function submit(gaveUp) {
   if (result || !cur) return;
   const input = gaveUp ? '' : $('#a-in').value.trim();
   if (!gaveUp && !input) { $('#a-in').focus(); return; }
-  const res = gaveUp ? { ok: false } : Matcher.check(input, cur.q.a, { cat: cur.sec.name, q: cur.q.q, kind: cur.sec.kind });
+  const res = gaveUp ? { ok: false } : Matcher.check(input, cur.q.a, { cat: `${cur.sec.name} ${cur.sec.orig || ''}`, q: cur.q.q, kind: cur.sec.kind });
   result = { ok: res.ok, input, res, gaveUp, prevStreak: state.s };
   state.t++;
   if (res.ok) { state.r++; state.s++; state.best = Math.max(state.best, state.s); } else state.s = 0;
@@ -346,17 +384,17 @@ function render() {
     const n = deck.length, done = Math.min(idx + (result ? 1 : 0), n);
     $('#round-name').textContent = roundName;
     $('#round-bar').style.width = `${(done / n) * 100}%`;
-    $('#round-txt').textContent = idx < n ? `${deckMusic ? 'Song' : 'Question'} ${idx + 1} of ${n}` : deckTheme && !(themeStage && themeStage.final) ? 'Last step: the theme' : `Round done — ${n} ${deckMusic ? 'songs' : 'questions'}`;
+    $('#round-txt').textContent = cur && cur.theme ? 'Guess the theme' : idx < n ? `${deckMusic ? 'Song' : 'Question'} ${idx + 1} of ${n}` : `Round done — ${n} ${deckMusic ? 'steps' : 'questions'}`;
     $('#round-pts').hidden = !deckMusic;
     $('#round-pts').textContent = `${deckPts} of ${deckMax} points`;
   }
-  if (!cur && themeStage && !themeStage.final) return renderTheme(c);
+  if (cur && cur.theme) return renderTheme(c);
   if (cur && cur.music) return renderMusic(c);
   if (!cur) {
     c.innerHTML = mode === 'deck'
       ? `<span class="chip">Round complete</span><p class="qtext">That's the whole round${deckMusic ? ` — ${deckPts} of ${deckMax} points` : ''}.</p><div class="row"><a class="btn main" href="${deckMusic ? '#music' : '#category'}" style="text-decoration:none;display:inline-flex;align-items:center">Pick another ${deckMusic ? 'round' : 'category'}</a><button class="btn" id="b-again">Play it again</button></div>`
       : `<p class="qtext">No questions match these settings.</p>`;
-    const a = $('#b-again'); if (a) a.onclick = () => startDeck(deckMusic ? deck.slice() : shuffle(deck.slice()), roundName, deckTheme);
+    const a = $('#b-again'); if (a) a.onclick = () => startDeck(deckMusic ? deck.slice() : shuffle(deck.filter(x => !x.theme)), roundName);
     return;
   }
   const { set, sec, q, label } = cur;
@@ -365,7 +403,8 @@ function render() {
   const tie = sec.kind === 'tiebreak';
   c.innerHTML = `
     <span class="chip">${esc(name)}</span>
-    <p class="qtext${short ? ' short' : ''}">${esc(q.q)}</p>
+    ${q.img ? `<img class="qimg" src="${esc(q.img)}" alt="Picture for this question">` : ''}
+    <p class="qtext${short && !q.img ? ' short' : ''}">${esc(q.q)}</p>
     ${tie && !result ? '<p class="tienote"><b>Within 10% counts.</b> Answer with a number. If the real answer is 200, anything from 180 to 220 is right.</p>' : ''}
     ${result ? verdict() : `
     <form class="answer" id="a-form" autocomplete="off">
@@ -373,8 +412,9 @@ function render() {
       <div class="arow"><input id="a-in" type="text" inputmode="${tie ? 'decimal' : 'text'}" enterkeyhint="go" spellcheck="false" autocapitalize="off" placeholder="${tie ? 'e.g. 250' : 'Type your answer'}"><button class="btn main" type="submit">Submit</button></div>
       <div class="row"><button class="btn" type="button" id="b-give">Show answer</button><button class="btn" type="button" id="b-skip">Skip</button></div>
     </form>`}
-    <div class="cite"><span><b>Q ${esc(label)}</b> from <a href="#set-${esc(set.id)}">${esc(fmt(set.date))}</a></span></div>`;
+    <div class="cite"><span><b>Q ${esc(label)}</b> from <a href="#set-${esc(set.id)}">${esc(fmt(set.date))}</a></span><button class="rep" type="button" id="b-rep">Report a problem</button></div>`;
   c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+  $('#b-rep').onclick = () => openReport(cur);
   if (result) {
     $('#b-next').onclick = next; $('#b-next').focus({ preventScroll: true });
     const f = $('#b-fix'); if (f) f.onclick = overrule;
@@ -467,7 +507,7 @@ function renderMusic(c) {
         ${q.note ? `<div class="you">${esc(q.note)}</div>` : ''}
         ${clipInfo && clipFor === cur && clipInfo.link ? `<a class="alink" href="${esc(clipInfo.link)}" target="_blank" rel="noopener">Listen on Apple Music</a>` : ''}
       </div>
-      <div class="row"><button class="btn main" id="b-next">${mode === 'deck' && idx === deck.length - 1 ? (deckTheme ? 'Guess the theme' : 'Finish round') : 'Next song'}</button>${pts < 2 && !gaveUp ? '<button class="btn" id="b-fix">I was right — count it</button>' : ''}</div>`;
+      <div class="row"><button class="btn main" id="b-next">${mode === 'deck' && deck[idx + 1]?.theme ? 'Guess the theme' : mode === 'deck' && idx === deck.length - 1 ? 'Finish round' : 'Next song'}</button>${pts < 2 && !gaveUp ? '<button class="btn" id="b-fix">I was right — count it</button>' : ''}</div>`;
   } else {
     body = `<form class="answer" id="m-form" autocomplete="off">
         <div class="mfields">
@@ -480,8 +520,9 @@ function renderMusic(c) {
   c.innerHTML = `<span class="chip">${esc(sec.name)}${show ? ' · name the show' : ''}</span>
     ${playerHTML()}
     ${body}
-    <div class="cite"><span><b>Q ${esc(label)}</b> from <a href="#set-${esc(set.id)}">${esc(fmt(set.date))}</a></span></div>`;
+    <div class="cite"><span><b>Q ${esc(label)}</b> from <a href="#set-${esc(set.id)}">${esc(fmt(set.date))}</a></span><button class="rep" type="button" id="b-rep">Report a problem</button></div>`;
   c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+  $('#b-rep').onclick = () => openReport(cur);
   $('#p-btn').onclick = () => { if (AUD.paused) AUD.play().catch(() => { $('#p-st').textContent = 'Tap play again to start the clip.'; }); else AUD.pause(); };
   loadClip(cur);
   if (result) {
@@ -497,23 +538,24 @@ function renderMusic(c) {
   }
 }
 function renderTheme(c) {
-  const t = themeStage;
-  c.innerHTML = `<span class="chip">${esc(roundName)}</span>
+  const t = cur.t, theme = cur.sec.theme;
+  c.innerHTML = `<span class="chip">${esc(cur.sec.name)} · ${esc(fmt(cur.set.date))}</span>
     <p class="qtext">What ties these songs together?</p>
     ${t.done ? `<div class="verdict ${t.ok ? 'yes' : 'no'}"><div class="vh">${t.ok ? '+2 for the theme' : 'No theme points'}</div>
         ${t.input ? `<div class="you">You said: <b>${esc(t.input)}</b></div>` : ''}
-        <div class="lab">Theme</div><div class="val">${esc(deckTheme)}</div></div>
-      <div class="row"><button class="btn main" id="b-fin">See your score</button></div>`
+        <div class="lab">Theme</div><div class="val">${esc(theme)}</div></div>
+      <div class="row"><button class="btn main" id="b-next">${idx === deck.length - 1 ? 'See your score' : 'Next question'}</button></div>`
     : t.input !== undefined ? `<div class="verdict"><div class="you">You said: <b>${esc(t.input || '(nothing)')}</b></div>
-        <div class="lab">Theme</div><div class="val">${esc(deckTheme)}</div>
+        <div class="lab">Theme</div><div class="val">${esc(theme)}</div>
         <div class="you">Themes are worded loosely, so you judge this one.</div></div>
       <div class="row"><button class="btn good" id="t-y">I got it</button><button class="btn bad" id="t-n">I missed it</button></div>`
     : `<form class="answer" id="t-form" autocomplete="off"><label for="t-in" class="lab">The theme, worth 2 points</label>
-        <div class="arow"><input id="t-in" type="text" placeholder="e.g. songs about the weather"><button class="btn main" type="submit">Submit</button></div></form>`}`;
+        <div class="arow"><input id="t-in" type="text" placeholder="e.g. songs about the weather"><button class="btn main" type="submit">Submit</button></div></form>`}
+    <div class="cite"><span><b>Q ${esc(cur.sec.num)} theme</b> from <a href="#set-${esc(cur.set.id)}">${esc(fmt(cur.set.date))}</a></span></div>`;
   const f = $('#t-form'); if (f) { f.onsubmit = e => { e.preventDefault(); t.input = $('#t-in').value.trim(); render(); }; $('#t-in').focus({ preventScroll: true }); }
-  const y = $('#t-y'), n = $('#t-n');
-  if (y) { y.onclick = () => { t.ok = true; t.done = true; deckPts += 2; deckMax += 2; render(); }; n.onclick = () => { t.ok = false; t.done = true; deckMax += 2; render(); }; y.focus({ preventScroll: true }); }
-  const fin = $('#b-fin'); if (fin) { fin.onclick = () => { themeStage.final = true; render(); }; fin.focus({ preventScroll: true }); }
+  const judge = ok => { t.ok = ok; t.done = true; state.t++; if (ok) { state.r++; state.s++; state.best = Math.max(state.best, state.s); } else state.s = 0; if (deckMusic) { deckMax += 2; if (ok) deckPts += 2; } paintScore(); render(); };
+  const y = $('#t-y'); if (y) { y.onclick = () => judge(true); $('#t-n').onclick = () => judge(false); y.focus({ preventScroll: true }); }
+  const nb = $('#b-next'); if (nb) { nb.onclick = next; nb.focus({ preventScroll: true }); }
 }
 let MROUNDS = [];
 function buildMusic() {
@@ -526,7 +568,7 @@ function buildMusic() {
 function startMusicRound(r) {
   let extra = r.sec.name.replace(/^music\s*(round)?\s*[-–—:]*\s*/i, '').replace(/^\((.*)\)$/, '$1');
   if (r.sec.theme && extra.toLowerCase() === r.sec.theme.toLowerCase()) extra = '';
-  startDeck(r.items.slice(), `Music · ${fmt(r.set.date)}${extra ? ' · ' + extra : ''}`, r.sec.theme);
+  startDeck(r.items.slice(), `Music · ${fmt(r.set.date)}${extra ? ' · ' + extra : ''}`);
   location.hash = 'play';
 }
 function paintMusic() {
@@ -548,33 +590,93 @@ $('#m-rounds').addEventListener('click', e => { const t = e.target.closest('.til
 $('#m-rand').onclick = () => startMusicRound(MROUNDS[Math.floor(Math.random() * MROUNDS.length)]);
 $('#m-mix').onclick = () => { startDeck(shuffle(MROUNDS.flatMap(r => r.items)).slice(0, 20), 'Music · 20 random songs'); location.hash = 'play'; };
 
+/* ---------- reports ---------- */
+// Where reports go, in order: the Google Form named in config.json ("reportForm": its pre-filled link),
+// else a pre-filled GitHub issue on the repo this site is served from, else text to copy.
+let FORM = null;
+function setForm(link) {
+  const m = String(link || '').match(/forms\/d\/e\/([\w-]+)\/.*?entry\.(\d+)/);
+  FORM = m ? { id: m[1], entry: m[2] } : null;
+}
+let repItem = null;
+function ghRepo() {
+  const m = location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i);
+  if (!m) return null;
+  const seg = location.pathname.split('/').filter(Boolean)[0];
+  return { owner: m[1], repo: seg && !seg.includes('.') ? seg : `${m[1]}.github.io` };
+}
+function openReport(item) {
+  repItem = item;
+  const { set, sec, q, label, music } = item;
+  const opts = [['wrong', 'The answer is wrong'], ['count', 'My answer should have counted'], ['typo', 'Typo or unclear question'],
+    ...(music ? [['clip', 'Wrong song clip, or no clip']] : []), ...(q.img ? [['pic', 'Picture is wrong or missing']] : []), ['other', 'Something else']];
+  $('#rep-what').textContent = `Q ${label} from ${fmt(set.date)} · ${sec.kind === 'tiebreak' ? 'Tie-breaker' : sec.name}`;
+  $('#rep-reasons').innerHTML = opts.map(([v, t], i) => `<label><input type="radio" name="rr" value="${v}"${i ? '' : ' checked'}> ${esc(t)}</label>`).join('');
+  $('#rep-txt').value = ''; $('#rep-out').hidden = true; $('#rep-go').hidden = false; $('#rep-go').textContent = 'Send report'; $('#rep-x').textContent = 'Cancel';
+  $('#rep-dlg').showModal();
+}
+function reportText() {
+  const { set, sec, q, label, music } = repItem;
+  const reason = document.querySelector('#rep-reasons input:checked')?.parentElement.textContent.trim() || '';
+  const typed = result && cur === repItem ? (result.music ? [result.song, result.art].filter(Boolean).join(' — ') : result.input) : '';
+  const lines = [`Problem: ${reason}`, `Question: Q ${label} from ${fmt(set.date)} (${set.id}) · ${sec.name}`,
+    music ? `Song: ${songLine(q)}` : `Q: ${q.q}`, music ? '' : `Official answer: ${q.a}`,
+    typed ? `What I typed: ${typed}` : '', music && clipInfo && clipFor === repItem ? `Clip that played: ${clipInfo.track} — ${clipInfo.artist} (id ${clipInfo.id})` : '',
+    q.img ? `Picture: ${q.img}` : '', `Details: ${$('#rep-txt').value.trim() || '(none)'}`];
+  return { title: `Report: Q ${label} from ${fmt(set.date)} — ${reason}`, body: lines.filter(Boolean).join('\n') };
+}
+$('#rep-x').onclick = () => $('#rep-dlg').close();
+$('#rep-form').onsubmit = e => {
+  e.preventDefault();
+  const { title, body } = reportText();
+  const out = $('#rep-out');
+  if (FORM) {
+    const data = new URLSearchParams(); data.append(`entry.${FORM.entry}`, `${title}\n\n${body}\n\nPage: ${location.href}`);
+    $('#rep-go').disabled = true; $('#rep-go').textContent = 'Sending…';
+    fetch(`https://docs.google.com/forms/d/e/${FORM.id}/formResponse`, { method: 'POST', mode: 'no-cors', body: data })
+      .then(() => { out.hidden = false; out.innerHTML = '<p class="verdict yes" style="margin:0"><b>Thanks! Your report was sent to Fox.</b></p>'; $('#rep-go').hidden = true; $('#rep-x').textContent = 'Close'; },
+            () => { FORM = null; $('#rep-go').disabled = false; $('#rep-form').requestSubmit(); })
+      .finally(() => { $('#rep-go').disabled = false; });
+    return;
+  }
+  const gh = ghRepo();
+  const url = gh ? `https://github.com/${gh.owner}/${gh.repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}` : null;
+  if (url) {
+    const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+    $('#rep-dlg').close();
+    return;
+  }
+  out.hidden = false;
+  out.innerHTML = `<p class="muted" style="margin:0 0 8px">Copy this and send it to Fox:</p><pre id="rep-pre"></pre><button class="btn" type="button" id="rep-copy" style="margin-top:8px">Copy</button>`;
+  $('#rep-pre').textContent = `${title}\n\n${body}`;
+  $('#rep-copy').onclick = () => navigator.clipboard.writeText(`${title}\n\n${body}`).then(() => { $('#rep-copy').textContent = 'Copied'; }, () => { $('#rep-copy').textContent = 'Select the text and copy it'; });
+  $('#rep-go').hidden = true;
+};
+
 /* ---------- categories ---------- */
 let GROUPS = [], ROUNDS = [];
 function buildCats() {
   const g = new Map();
   for (const b of BANK) for (const s of b.sections) {
-    if (s.kind !== 'category') continue;
+    if (s.kind !== 'category' && s.kind !== 'bonus') continue;
     const items = ALL.filter(x => x.sec === s && x.ok);
     if (!items.length) continue;
     ROUNDS.push({ set: b, sec: s, items });
-    if (/^untitled$/i.test(s.name)) continue;
-    const k = groupKey(s.name);
-    if (!g.has(k)) g.set(k, { key: k, names: new Map(), rounds: [] });
-    const e = g.get(k); e.rounds.push({ set: b, sec: s, items });
-    e.names.set(s.name, (e.names.get(s.name) || 0) + 1);
+    const k = s.topic || 'Mixed bag';
+    if (!g.has(k)) g.set(k, { key: k, title: k, rounds: [] });
+    g.get(k).rounds.push({ set: b, sec: s, items });
   }
-  GROUPS = [...g.values()].filter(e => e.rounds.length > 1).map(e => {
-    const title = [...e.names.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0];
-    return { ...e, title: title.replace(/^rapid round:\s*/i, '').replace(/\s[-–—]{1,3}\s.*$/, '').replace(/\s*\(.*$/, ''), items: e.rounds.flatMap(r => r.items) };
-  }).sort((a, b) => b.items.length - a.items.length);
+  GROUPS = [...g.values()].map(e => ({ ...e, items: e.rounds.flatMap(r => r.items) }))
+    .sort((a, b) => (a.key === 'Mixed bag') - (b.key === 'Mixed bag') || b.items.length - a.items.length);
 }
 function paintCats() {
   const f = $('#c-q').value.trim().toLowerCase();
-  const m = t => !f || t.toLowerCase().includes(f);
-  $('#c-groups').innerHTML = GROUPS.filter(e => m(e.title) || e.rounds.some(r => m(r.sec.name))).map(e =>
-    `<button class="tile big" data-g="${esc(e.key)}"><b>${esc(e.title)}</b><span>${e.items.length} questions · ${e.rounds.length} nights</span></button>`).join('') || '<p class="muted">No recurring category matches.</p>';
-  $('#c-rounds').innerHTML = ROUNDS.filter(r => m(r.sec.name)).map((r, i) =>
-    `<button class="tile" data-r="${ROUNDS.indexOf(r)}"><b>${esc(r.sec.name)}</b><span>${esc(fmt(r.set.date))} · ${r.items.length} questions</span></button>`).join('') || '<p class="muted">No round matches.</p>';
+  const m = t => !f || String(t || '').toLowerCase().includes(f);
+  const rm = r => m(r.sec.name) || m(r.sec.topic) || m(r.sec.orig);
+  $('#c-groups').innerHTML = GROUPS.filter(e => m(e.title) || e.rounds.some(rm)).map(e =>
+    `<button class="tile big" data-g="${esc(e.key)}"><b>${esc(e.title)}</b><span>${e.items.length} questions · ${e.rounds.length} rounds</span></button>`).join('') || '<p class="muted">No topic matches.</p>';
+  $('#c-rounds').innerHTML = ROUNDS.filter(rm).map(r =>
+    `<button class="tile" data-r="${ROUNDS.indexOf(r)}"><b>${esc(r.sec.name)}</b><span>${esc(fmt(r.set.date))} · ${esc(r.sec.topic || '')} · ${r.items.length} questions</span></button>`).join('') || '<p class="muted">No round matches.</p>';
 }
 $('#c-q').oninput = paintCats;
 $('#v-category').addEventListener('click', e => {
@@ -606,14 +708,17 @@ function paintSet(id) {
     </div>
     <div id="s-body" class="hideans">${b.sections.map(s => `
       <div class="setcat"><h3>${s.kind === 'tiebreak' ? 'Tie-breakers' : `Category ${esc(s.num)}: ${esc(s.name)}`}
-        ${s.kind === 'music' ? '<small>Music round</small>' : ''}${s.theme ? `<small>Theme: <span class="a">${esc(s.theme)}</span></small>` : ''}</h3>
+        ${s.kind === 'music' ? '<small>Music round</small>' : ''}${s.theme ? `<small>Theme: <span class="a">${esc(s.theme)}</span>${s.theme_suggested ? ' (suggested later)' : ''}</small>` : ''}</h3>
       <ol class="qs">${s.questions.map(q => `<li><span class="n">${esc(s.num)}.${q.n}</span><div>
         ${s.kind === 'music' ? `<button class="mini" type="button" data-clip="${esc(s.num)}|${q.n}">Play clip</button><span class="a">${esc(q.title ? songLine(q) : q.a)}</span>${q.note ? `<span class="match">${esc(q.note)}</span>` : ''}<span class="match" id="mt-${esc(s.num)}-${q.n}"></span>` : `<div>${esc(q.q)}</div>
-        <div class="a">${q.a ? esc(q.a) : '<span class="tag">answer not in host doc</span>'}</div>`}
+        ${q.img ? `<img class="thumb" src="${esc(q.img)}" alt="" loading="lazy">` : ''}<div class="a">${q.a ? esc(q.a) : '<span class="tag">answer not in host doc</span>'}</div>`}
+        <button class="rep" type="button" data-rep="${esc(s.num)}|${q.n}">Report</button>
         ${(q.flags || []).includes('image') || s.img ? '<span class="tag">picture question</span>' : ''}${(q.flags || []).includes('suggested') ? '<span class="tag">answer added by Claude, needs checking</span>' : ''}${(q.flags || []).includes('dropped') ? '<span class="tag">not used in play</span>' : ''}</div></li>`).join('')}</ol></div>`).join('')}</div>`;
   $('#s-hide').onchange = e => $('#s-body').classList.toggle('hideans', e.target.checked);
   $('#s-body').addEventListener('click', e => {
     const a = e.target.closest('.a'); if (a) a.style.filter = 'none';
+    const rb = e.target.closest('[data-rep]');
+    if (rb) { const [rn, rq] = rb.dataset.rep.split('|'); const it = ALL.find(x => x.set === b && x.sec.num === rn && String(x.q.n) === rq); if (it) openReport(it); return; }
     const pb = e.target.closest('[data-clip]'); if (!pb) return;
     const [num, n] = pb.dataset.clip.split('|');
     const sec = b.sections.find(x => x.num === num), q = sec.questions.find(x => String(x.n) === n);
@@ -649,6 +754,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
+fetch('config.json').then(r => r.ok ? r.json() : {}).then(c => setForm(c.reportForm), () => {});
 fetch('bank.json').then(r => r.json()).then(bank => {
   build(bank); buildCats(); buildMusic(); paintArchive(); paintScore(); route();
   Clips.probe().then(() => { musicNote(); if (Clips.available === false && mode === 'random' && cur && cur.music) nextRandom(); });
