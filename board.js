@@ -63,14 +63,14 @@ const Board = (() => {
   // best streak per name, offensive names dropped, top n
   async function top(n = 10) {
     if (!sheet) throw new Error('no sheet');
-    const q = 'select A, B, C order by C desc limit 300';
+    const q = 'select A, B, C'; // sort here: the Streak column may be stored as text, which sorts 10 before 9
     const d = await jsonp(`https://docs.google.com/spreadsheets/d/${sheet}/gviz/tq?tqx=responseHandler:RESPONSE_HANDLER&tq=${encodeURIComponent(q)}`);
     if (d.status === 'error') throw new Error('sheet error');
+    const rows = (d.table.rows || []).map(r => r.c || []).map(c => ({ c, name: String(c[1]?.v ?? '').trim(), streak: parseInt(c[2]?.v, 10) }))
+      .filter(r => r.name && Number.isFinite(r.streak) && r.streak >= 1 && r.streak <= 5000 && !nameProblem(r.name))
+      .sort((a, b) => b.streak - a.streak);
     const seen = new Set(), out = [];
-    for (const r of d.table.rows || []) {
-      const c = r.c || [];
-      const name = String(c[1]?.v ?? '').trim(), streak = parseInt(c[2]?.v, 10);
-      if (!name || !Number.isFinite(streak) || streak < 1 || streak > 5000 || nameProblem(name)) continue;
+    for (const { c, name, streak } of rows) {
       const key = name.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);

@@ -719,6 +719,19 @@ function paintSurvivalHome() {
   $('#sv-best').textContent = best ? `Your best: ${best}` : '';
   loadBoard($('#sv-board'), lsGet(LSN));
 }
+// the form post can't report errors (Google doesn't allow it), so look for the score in the sheet afterwards
+function verifyPost(name, streak, r) {
+  const waits = [2500, 5000, 8000, 12000];
+  const tryAt = i => setTimeout(() => {
+    Board.top(300).then(rows => rows.some(x => x.name.toLowerCase() === name.toLowerCase() && x.streak >= streak), () => false).then(found => {
+      if (r !== run) return;
+      if (found) { r.check = 'ok'; if (mode === 'survival' && r.over) render(); }
+      else if (i + 1 < waits.length) tryAt(i + 1);
+      else { r.check = 'failed'; if (mode === 'survival' && r.over) render(); }
+    });
+  }, waits[i]);
+  tryAt(0);
+}
 function renderGameOver(c) {
   const best = Math.max(+lsGet(LSB) || 0, run.streak);
   if (!run.saved) { lsSet(LSB, String(best)); run.saved = true; }
@@ -727,11 +740,13 @@ function renderGameOver(c) {
     <div><div class="lab">Your streak</div><div class="big">${run.streak}</div><div class="you">${run.streak >= best && run.streak > 0 ? 'A new personal best!' : `Your best: ${best}`}</div></div>
     ${canPost ? `<form class="answer" id="sv-form" autocomplete="off"><label for="sv-name" class="lab">Name for the leaderboard</label>
       <div class="arow"><input id="sv-name" type="text" maxlength="20" placeholder="Your name or team" value="${esc(lsGet(LSN))}"><button class="btn main" type="submit">Post my streak</button></div>
-      <p class="you" id="sv-msg" style="margin:0"></p></form>` : run.submitted ? '<p class="verdict yes" style="margin:0"><b>Posted! It can take a minute to show up.</b></p>' : ''}
+      <p class="you" id="sv-msg" style="margin:0"></p></form>` : run.submitted ? (run.check === 'failed'
+        ? '<p class="verdict no" style="margin:0"><b>Your score didn\'t reach the leaderboard.</b> The leaderboard form may not be accepting responses. Let Fox know.</p>'
+        : `<p class="verdict yes" style="margin:0"><b>${run.check === 'ok' ? 'You\'re on the board!' : 'Posted! Checking the leaderboard…'}</b></p>`) : ''}
     <div class="panel" style="padding:14px"><h3>Top 10 streaks</h3><ol class="board" id="go-board"><li class="muted">Loading…</li></ol></div>
     <div class="row"><button class="btn ${canPost ? '' : 'main'}" id="sv-again">Play again</button></div>`;
   loadBoard($('#go-board'), lsGet(LSN)).then(rows => {
-    if (run.submitted && run.postedName && !rows.some(r => r.name.toLowerCase() === run.postedName.toLowerCase() && r.streak >= run.streak)) {
+    if (run.submitted && run.postedName && run.check !== 'failed' && !rows.some(r => r.name.toLowerCase() === run.postedName.toLowerCase() && r.streak >= run.streak)) {
       const mine = { name: run.postedName, streak: run.streak, when: 'just now' };
       paintBoard($('#go-board'), [...rows.filter(r => r.name.toLowerCase() !== mine.name.toLowerCase()), mine].sort((a, b) => b.streak - a.streak).slice(0, 10), mine.name);
     }
@@ -745,7 +760,8 @@ function renderGameOver(c) {
       const name = $('#sv-name').value.trim(), why = Board.nameProblem(name);
       if (why) { $('#sv-msg').textContent = why; return; }
       lsSet(LSN, name); $('#sv-msg').textContent = 'Posting…';
-      Board.post(name, run.streak).then(() => { run.submitted = true; run.postedName = name; render(); }, () => { $('#sv-msg').textContent = 'Could not post right now. Try again in a moment.'; });
+      Board.post(name, run.streak).then(() => { run.submitted = true; run.postedName = name; run.check = 'checking'; render(); verifyPost(name, run.streak, run); },
+        () => { $('#sv-msg').textContent = 'Could not post right now. Try again in a moment.'; });
     };
   }
 }
