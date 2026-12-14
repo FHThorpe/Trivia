@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fox Trivia</title>
-<meta name="claude:search" content="A trivia game site built from an archive of weekly pub-quiz question sets. Players pull a random question, play through a category round, or browse every past trivia night by date, typing answers that are checked with typo-tolerant matching and tracking their score and streak. Music rounds play short song clips to name the song and artist, picture rounds show outlines, symbols and logos, a survival mode runs until your first miss with a shared top-10 streak leaderboard, and each question has a report-a-problem button. Bold cobalt-blue game-show style with large question cards; like a pub quiz or Jeopardy practice tool.">
+<meta name="claude:search" content="A trivia game site built from an archive of weekly pub-quiz question sets. Players pull a random question, play through a category round, or browse every past trivia night by date, typing answers that are checked with typo-tolerant matching and tracking their score and streak. Music rounds play short song clips to name the song and artist, picture rounds show outlines, symbols and logos, a survival mode runs until your first miss with a shared top-10 streak leaderboard, every question shows how many players got it right, and each question has a report-a-problem button. Bold cobalt-blue game-show style with large question cards; like a pub quiz or Jeopardy practice tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -125,6 +125,8 @@ dialog::backdrop{background:rgba(8,14,46,.55)}
 .big{font-family:Archivo,Inter,sans-serif;font-weight:900;font-size:clamp(56px,10vw,96px);line-height:1;color:var(--cob2)}
 :root[data-theme=dark] .big{color:var(--volt)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .big{color:var(--volt)}}
+.stat{font-size:14px;font-weight:600;color:var(--ink);background:var(--bg);border-radius:999px;padding:4px 12px;justify-self:start;margin-top:6px}
+.stat.small{display:inline-block;font-size:12px;font-weight:500;color:var(--mut);padding:2px 10px;margin:4px 8px 0 0}
 .tienote{margin:0;background:var(--volt);color:var(--voltInk);border-radius:12px;padding:10px 14px;font-size:15px}
 .cite{margin-top:auto;color:var(--mut);font-size:14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 .cite a{color:inherit}
@@ -289,12 +291,23 @@ footer{color:var(--mut);font-size:14px;padding-block:24px 40px;border-top:1px so
 <script src="matcher.js"></script>
 <script src="clips.js"></script>
 <script src="board.js"></script>
+<script src="stats.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fmt = d => { const [y,m,dd] = d.split('-').map(Number); return `${dd} ${MON[m-1]} ${y}`; };
+const qid = x => `${x.set.id} ${x.sec.num}.${x.q.n}`;
+function statLine(x, short) {
+  if (!Stats.readable || !x || x.theme) return '';
+  const { n, c } = Stats.get(qid(x));
+  if (!n) return short ? '' : 'No one has answered this one yet.';
+  const pct = Math.round((c / n) * 100);
+  if (short) return `${n} ${n === 1 ? 'answer' : 'answers'} · ${pct}% correct`;
+  if (n === 1) return 'You are the first person to answer this one.';
+  return `Answered ${n} times · ${c} correct (${pct}%)`;
+}
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const BLOCK = ['no_answer','no_question','image','dropped'];
 
@@ -377,6 +390,7 @@ function submit(gaveUp) {
   const res = gaveUp ? { ok: false } : Matcher.check(input, cur.q.a, { cat: `${cur.sec.name} ${cur.sec.orig || ''}`, q: cur.q.q, kind: cur.sec.kind });
   result = { ok: res.ok, input, res, gaveUp, prevStreak: state.s };
   if (mode === 'survival') { if (res.ok) run.streak++; else run.lost = true; }
+  Stats.record(qid(cur), res.ok);
   state.t++;
   if (res.ok) { state.r++; state.s++; state.best = Math.max(state.best, state.s); } else state.s = 0;
   paintScore(); render();
@@ -384,6 +398,7 @@ function submit(gaveUp) {
 function overrule() { // "I was right"
   if (!result || result.ok) return;
   result.ok = true; result.fixed = true;
+  Stats.record(qid(cur), true, 0);
   state.r++; state.s = result.prevStreak + 1; state.best = Math.max(state.best, state.s);
   paintScore(); render();
 }
@@ -403,6 +418,7 @@ function verdict() {
       ${input ? `<div class="you">You said: <b>${esc(input)}</b></div>` : ''}
       <div class="lab">Answer</div><div class="val">${esc(cur.q.a)}</div>
       ${note ? `<div class="you">${esc(note)}</div>` : ''}
+      ${statLine(cur) ? `<div class="stat">${esc(statLine(cur))}</div>` : ''}
     </div>
     <div class="row"><button class="btn main" id="b-next">${mode === 'survival' ? (ok ? `Keep going (${run.streak} in a row)` : 'See your score') : 'Next question'}</button>${!ok && !gaveUp && mode !== 'survival' ? '<button class="btn" id="b-fix">I was right — count it</button>' : ''}</div>`;
 }
@@ -514,6 +530,7 @@ function submitMusic(gaveUp) {
   if (!gaveUp && !song && !art) { $('#m-song').focus(); return; }
   const r = gaveUp ? { titleOk: false, artistOk: false, pts: 0 } : checkMusic(cur.q, song, art);
   result = { music: true, ...r, song, art, gaveUp, prevStreak: state.s };
+  Stats.record(qid(cur), r.titleOk);
   state.t++;
   if (r.titleOk) { state.r++; state.s++; state.best = Math.max(state.best, state.s); } else state.s = 0;
   if (mode === 'deck') { deckPts += r.pts; deckMax += 2; }
@@ -522,7 +539,7 @@ function submitMusic(gaveUp) {
 function overruleMusic() {
   if (!result || result.pts === 2) return;
   if (mode === 'deck') deckPts += 2 - result.pts;
-  if (!result.titleOk) { state.r++; state.s = result.prevStreak + 1; state.best = Math.max(state.best, state.s); }
+  if (!result.titleOk) { state.r++; state.s = result.prevStreak + 1; state.best = Math.max(state.best, state.s); Stats.record(qid(cur), true, 0); }
   Object.assign(result, { titleOk: true, artistOk: true, pts: 2, fixed: true });
   paintScore(); render();
 }
@@ -539,6 +556,7 @@ function renderMusic(c) {
         ${song || art ? `<div class="you">You said: <b>${esc([song, art].filter(Boolean).join(' — '))}</b></div>` : ''}
         <div class="lab">Answer</div><div class="val">${esc(songLine(q))}</div>
         ${q.note ? `<div class="you">${esc(q.note)}</div>` : ''}
+        ${statLine(cur) ? `<div class="stat">${esc(statLine(cur))}</div>` : ''}
         ${clipInfo && clipFor === cur && clipInfo.link ? `<a class="alink" href="${esc(clipInfo.link)}" target="_blank" rel="noopener">Listen on Apple Music</a>` : ''}
       </div>
       <div class="row"><button class="btn main" id="b-next">${mode === 'deck' && deck[idx + 1]?.theme ? 'Guess the theme' : mode === 'deck' && idx === deck.length - 1 ? 'Finish round' : 'Next song'}</button>${pts < 2 && !gaveUp ? '<button class="btn" id="b-fix">I was right — count it</button>' : ''}</div>`;
@@ -825,6 +843,7 @@ function paintSet(id) {
       <ol class="qs">${s.questions.map(q => `<li><span class="n">${esc(s.num)}.${q.n}</span><div>
         ${s.kind === 'music' ? `<button class="mini" type="button" data-clip="${esc(s.num)}|${q.n}">Play clip</button><span class="a">${esc(q.title ? songLine(q) : q.a)}</span>${q.note ? `<span class="match">${esc(q.note)}</span>` : ''}<span class="match" id="mt-${esc(s.num)}-${q.n}"></span>` : `<div>${esc(q.q)}</div>
         ${q.img ? `<img class="thumb" src="${esc(q.img)}" alt="" loading="lazy">` : ''}<div class="a">${q.a ? esc(q.a) : '<span class="tag">answer not in host doc</span>'}</div>`}
+        ${(() => { const it = { set: b, sec: s, q }; const t = statLine(it, true); return t ? `<span class="stat small">${esc(t)}</span>` : ''; })()}
         <button class="rep" type="button" data-rep="${esc(s.num)}|${q.n}">Report</button>
         ${(q.flags || []).includes('image') || s.img ? '<span class="tag">picture question</span>' : ''}${(q.flags || []).includes('suggested') ? '<span class="tag">answer added by Claude, needs checking</span>' : ''}${(q.flags || []).includes('dropped') ? '<span class="tag">not used in play</span>' : ''}</div></li>`).join('')}</ol></div>`).join('')}</div>`;
   $('#s-hide').onchange = e => $('#s-body').classList.toggle('hideans', e.target.checked);
@@ -869,7 +888,10 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-const CONFIG = fetch('config.json').then(r => r.ok ? r.json() : {}).then(c => { setForm(c.reportForm); Board.configure(c); }, () => {});
+const CONFIG = fetch('config.json').then(r => r.ok ? r.json() : {}).then(c => {
+  setForm(c.reportForm); Board.configure(c); Stats.configure(c);
+  Stats.load().then(() => { const h = location.hash.slice(1); if (h.startsWith('set-')) paintSet(h.slice(4)); }, () => {});
+}, () => {});
 fetch('bank.json').then(r => r.json()).then(bank => {
   build(bank); buildCats(); buildMusic(); paintArchive(); paintScore();
   CONFIG.then(route);
