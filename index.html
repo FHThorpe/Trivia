@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fox Trivia</title>
+<meta name="claude:search" content="A trivia game site built from an archive of weekly pub-quiz question sets. Players pull a random question, play through a category round, or browse every past trivia night by date, typing answers that are checked with typo-tolerant matching and tracking their score and streak. Music rounds play short song clips to name the song and artist. Bold cobalt-blue game-show style with large question cards; like a pub quiz or Jeopardy practice tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#f3f5ff,#0a0f2e);--ink:light-dark(#0b1030,#eef1ff);--mut:light-dark(#4a5280,#a9b1dd);
+ --cob:light-dark(#1b3fe0,#13235f);--cob2:light-dark(#2f53f0,#1c2f78);--card:light-dark(#ffffff,#141c4a);
+ --line:light-dark(#d9def5,#2a3570);--volt:#d4ff3a;--voltInk:#0b1030;--good:light-dark(#0f8a4a,#4ee08f);--bad:light-dark(#c8283a,#ff7083)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--volt);outline-offset:2px}
+.band{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--cob);color:#fff;padding-top:22px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+header h1{font-size:clamp(34px,6vw,52px);font-weight:900;letter-spacing:-.01em}
+header h1 span{color:var(--volt)}
+.stat{color:#c9d3ff;font-size:15px}
+.stat b{color:#fff;font-weight:600}
+nav{display:flex;gap:6px;margin-top:20px;overflow-x:auto}
+nav a{flex:none;color:#dfe5ff;text-decoration:none;padding:12px 18px;border-radius:12px 12px 0 0;font-weight:600;min-height:44px}
+nav a:hover{background:var(--cob2)}
+@media(max-width:520px){nav{gap:0}nav a{padding:12px 12px;font-size:15px}}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{padding-block:clamp(20px,3vw,40px) 60px}
+.view[hidden]{display:none}
+
+/* play layout */
+.play{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+@media(max-width:860px){.play{grid-template-columns:minmax(0,1fr)}}
+.qcard{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(20px,4vw,40px);box-shadow:0 18px 40px -24px rgba(16,30,120,.45);min-height:380px;display:flex;flex-direction:column;gap:18px}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--cob);color:#fff;border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px;align-self:flex-start}
+.chip i{font-style:normal;color:var(--volt)}
+.qtext{font-family:Archivo,Inter,sans-serif;font-weight:800;font-size:clamp(22px,3.2vw,34px);line-height:1.2;margin:0;overflow-wrap:anywhere}
+.qtext.short{font-size:clamp(34px,6vw,60px)}
+.ans{border-top:2px dashed var(--line);padding-top:16px}
+.ans .lab{color:var(--mut);font-size:14px;font-weight:600}
+.ans .val{font-family:Archivo,Inter,sans-serif;font-weight:800;font-size:clamp(22px,3vw,30px);color:var(--cob2);overflow-wrap:anywhere}
+:root[data-theme=dark] .ans .val{color:var(--volt)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ans .val{color:var(--volt)}}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{min-height:48px;padding:10px 20px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:600}
+.btn:hover{border-color:var(--cob2)}
+.btn.main{background:var(--volt);color:var(--voltInk);border-color:var(--volt)}
+.btn.main:hover{filter:brightness(.95)}
+.btn.good{border-color:var(--good);color:var(--good)}
+.btn.bad{border-color:var(--bad);color:var(--bad)}
+.answer{display:grid;gap:10px}
+.answer .lab,.verdict .lab{color:var(--mut);font-size:14px;font-weight:600}
+.arow{display:flex;gap:10px;flex-wrap:wrap}
+.arow input{flex:1 1 220px;font:inherit;font-size:20px;min-height:56px;padding:10px 16px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.arow input:focus{border-color:var(--cob2);outline:none;box-shadow:0 0 0 3px var(--volt)}
+.arow .btn{min-height:56px;padding-inline:26px}
+.verdict{border-radius:16px;padding:16px 18px;border:2px solid var(--line);display:grid;gap:4px}
+.verdict.yes{border-color:var(--good)}
+.verdict.no{border-color:var(--bad)}
+.vh{font-family:Archivo,Inter,sans-serif;font-weight:900;font-size:26px}
+.verdict.yes .vh{color:var(--good)}
+.verdict.no .vh{color:var(--bad)}
+.you{color:var(--mut);font-size:15px}
+.you b{color:var(--ink);font-weight:600}
+.verdict .val{font-family:Archivo,Inter,sans-serif;font-weight:800;font-size:clamp(22px,3vw,30px);color:var(--cob2);overflow-wrap:anywhere}
+:root[data-theme=dark] .verdict .val{color:var(--volt)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .verdict .val{color:var(--volt)}}
+.player{display:flex;align-items:center;gap:14px;background:var(--cob);color:#fff;border-radius:18px;padding:14px 18px}
+.pbtn{width:64px;height:64px;flex:none;border-radius:50%;border:0;background:var(--volt);color:var(--voltInk);display:grid;place-items:center}
+.pbtn svg{width:26px;height:26px;fill:currentColor}
+.pbtn:disabled{opacity:.5;cursor:default}
+.pmid{flex:1;display:grid;gap:8px}
+.pbar{height:8px;border-radius:9px;background:rgba(255,255,255,.25);overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--volt)}
+.pst{font-size:14px;color:#dfe5ff}
+.mfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media(max-width:600px){.mfields{grid-template-columns:minmax(0,1fr)}}
+.mfields label{display:grid;gap:6px}
+.mfields input{font:inherit;font-size:18px;min-height:52px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.mfields input:focus{border-color:var(--cob2);outline:none;box-shadow:0 0 0 3px var(--volt)}
+.marks{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.mark{font-weight:700;font-size:14px;border-radius:999px;padding:4px 12px;border:2px solid}
+.mark.y{color:var(--good);border-color:var(--good)}
+.mark.n{color:var(--bad);border-color:var(--bad)}
+.pts{font-family:Archivo,Inter,sans-serif;font-weight:900;font-size:22px;margin:8px 0 0}
+.mhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px}
+.notice{background:var(--card);border:2px solid var(--bad);border-radius:14px;padding:12px 16px;margin:16px 0 0}
+.mini{min-height:36px;padding:4px 12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:14px;margin-right:8px}
+.mini:hover{border-color:var(--cob2)}
+.match{display:block;font-size:13px;color:var(--mut);margin-top:4px}
+.match.warn{color:var(--bad)}
+.alink{color:var(--mut);font-size:14px}
+.tienote{margin:0;background:var(--volt);color:var(--voltInk);border-radius:12px;padding:10px 14px;font-size:15px}
+.cite{margin-top:auto;color:var(--mut);font-size:14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.cite a{color:inherit}
+.cite b{color:var(--ink);font-weight:600}
+.side{display:grid;gap:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.panel h3{font-size:18px;margin-bottom:10px}
+.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.score div{background:var(--bg);border-radius:12px;padding:10px 4px}
+.score b{display:block;font-family:Archivo,sans-serif;font-size:28px;font-weight:900;line-height:1.1}
+.score span{font-size:13px;color:var(--mut)}
+label.chk{display:flex;gap:10px;align-items:center;min-height:40px;font-size:15px}
+label.chk input{width:20px;height:20px;accent-color:var(--cob2)}
+.prog{height:8px;background:var(--bg);border-radius:9px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--cob2)}
+.muted{color:var(--mut);font-size:14px}
+
+/* category browser */
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px;align-items:center}
+input[type=search],select{font:inherit;font-size:16px;min-height:48px;padding:8px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+input[type=search]{flex:1 1 260px}
+h2.sec{font-size:clamp(24px,3vw,32px);margin:8px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.tile{text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 16px;color:var(--ink);display:flex;flex-direction:column;gap:4px;min-height:84px}
+.tile:hover{border-color:var(--cob2)}
+.tile b{font-family:Archivo,sans-serif;font-size:18px;line-height:1.15;overflow-wrap:anywhere}
+.tile span{color:var(--mut);font-size:14px}
+.tile.big{background:var(--cob);border-color:var(--cob);color:#fff}
+.tile.big span{color:#c9d3ff}
+.tile.big b{color:#fff}
+
+/* archive */
+.years{display:grid;gap:28px}
+.year h2{font-size:28px;margin-bottom:12px}
+.nights{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.night{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 16px;text-decoration:none;color:var(--ink);display:block}
+.night:hover{border-color:var(--cob2)}
+.night b{font-family:Archivo,sans-serif;font-size:19px}
+.night p{margin:4px 0 0;color:var(--mut);font-size:14px;line-height:1.4}
+.setview h2{font-size:clamp(28px,4vw,44px)}
+.setcat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-top:16px}
+.setcat h3{font-size:22px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline}
+.setcat h3 small{font-family:Inter,sans-serif;font-weight:500;font-size:14px;color:var(--mut)}
+ol.qs{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px}
+ol.qs li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;border-top:1px solid var(--line);padding-top:10px}
+ol.qs .n{font-weight:700;color:var(--mut)}
+ol.qs .a{color:var(--cob2);font-weight:600}
+:root[data-theme=dark] ol.qs .a{color:var(--volt)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) ol.qs .a{color:var(--volt)}}
+.hideans ol.qs .a{filter:blur(6px);user-select:none}
+.hideans ol.qs .a:hover{filter:none}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);color:var(--mut);margin-left:6px}
+.back{color:var(--ink);font-weight:600}
+footer{color:var(--mut);font-size:14px;padding-block:24px 40px;border-top:1px solid var(--line)}
+@media(prefers-reduced-motion:no-preference){.qcard{transition:transform .15s}.flash{animation:fl .35s}@keyframes fl{from{transform:scale(.985)}to{transform:none}}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <h1>Fox <span>Trivia</span></h1>
+   <div class="stat" id="stat">Loading questions…</div>
+  </div>
+  <nav aria-label="Modes">
+   <a href="#random" data-v="random">Random question</a>
+   <a href="#category" data-v="category">Play a category</a>
+   <a href="#music" data-v="music">Music rounds</a>
+   <a href="#archive" data-v="archive">Archive</a>
+  </nav>
+ </div>
+</header>
+
+<main class="band"><div class="wrap">
+
+ <section class="view" id="v-play" hidden>
+  <div class="play">
+   <article class="qcard" id="qcard" aria-live="polite"></article>
+   <aside class="side">
+    <div class="panel">
+     <h3>Your score</h3>
+     <div class="score">
+      <div><b id="sc-r">0</b><span>right</span></div>
+      <div><b id="sc-t">0</b><span>played</span></div>
+      <div><b id="sc-s">0</b><span>streak</span></div>
+     </div>
+     <p class="muted" id="sc-best" style="margin:10px 0 0">Best streak this session: 0</p>
+    </div>
+    <div class="panel" id="p-round" hidden>
+     <h3 id="round-name"></h3>
+     <div class="prog"><i id="round-bar" style="width:0"></i></div>
+     <p class="muted" id="round-txt" style="margin:8px 0 0"></p>
+     <p id="round-pts" class="pts" hidden></p>
+    </div>
+    <div class="panel" id="p-opts">
+     <h3>Question pool</h3>
+     <label class="chk"><input type="checkbox" id="o-tie"> Include tie-breakers (within 10% counts)</label>
+     <label class="chk"><input type="checkbox" id="o-year"> Only the last 12 months</label>
+     <label class="chk"><input type="checkbox" id="o-music"> Include music questions (30-second clips)</label>
+     <p class="muted" id="o-music-note" style="margin:6px 0 0" hidden></p>
+    </div>
+   </aside>
+  </div>
+ </section>
+
+ <section class="view" id="v-category" hidden>
+  <div class="tools">
+   <input type="search" id="c-q" placeholder="Search categories, e.g. homophones, music, geography" aria-label="Search categories">
+  </div>
+  <h2 class="sec">Recurring categories</h2>
+  <p class="muted" style="margin:-6px 0 14px">Every question from every night with this category, shuffled.</p>
+  <div class="grid" id="c-groups"></div>
+  <h2 class="sec" style="margin-top:34px">Single rounds</h2>
+  <p class="muted" style="margin:-6px 0 14px">One category from one night, in the original order.</p>
+  <div class="grid" id="c-rounds"></div>
+ </section>
+
+ <section class="view" id="v-music" hidden>
+  <div class="mhead">
+   <div>
+    <h2 class="sec">Music rounds</h2>
+    <p class="muted" style="margin:-6px 0 0;max-width:62ch">Hear a 30-second clip, then name the song and the artist: 1 point each. At the end of a round, guess what ties the songs together for 2 more.</p>
+   </div>
+   <div class="row"><button class="btn main" id="m-rand">Random music round</button><button class="btn" id="m-mix">20 random songs</button></div>
+  </div>
+  <p class="notice" id="m-note" hidden></p>
+  <div class="grid" id="m-rounds" style="margin-top:18px"></div>
+ </section>
+
+ <section class="view" id="v-archive" hidden>
+  <div class="years" id="a-list"></div>
+ </section>
+
+ <section class="view setview" id="v-set" hidden></section>
+
+</div></main>
+
+<footer class="band"><div class="wrap">Written by Fox. Questions come from the host docs of each trivia night; a few that are missing an answer or rely on a picture are left out of play but still listed in the archive. Song clips are 30-second previews from Apple Music.</div></footer>
+
+<script src="matcher.js"></script>
+<script src="clips.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmt = d => { const [y,m,dd] = d.split('-').map(Number); return `${dd} ${MON[m-1]} ${y}`; };
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const BLOCK = ['no_answer','no_question','image','dropped'];
+
+let BANK = [], ALL = [], SETS = {};
+let state = { r: 0, t: 0, s: 0, best: 0 };
+let mode = null, deck = [], idx = 0, cur = null, roundName = '';
+
+const groupKey = n => n.toLowerCase().replace(/^rapid round:\s*/, '').replace(/\(.*$/, '').split(/\s[-–—]{1,3}\s|:/)[0].replace(/[^a-z0-9 &']/g, '').trim().replace(/s$/, '');
+
+function build(bank) {
+  BANK = bank.filter(b => b.date).sort((a, b) => b.date.localeCompare(a.date));
+  for (const b of BANK) {
+    SETS[b.id] = b;
+    for (const s of b.sections) {
+      for (const q of s.questions) {
+        const music = s.kind === 'music';
+        const ok = music ? !!q.title : !(q.flags || []).some(f => BLOCK.includes(f)) && !s.img;
+        ALL.push({ set: b, sec: s, q, ok, music, label: `${s.num}.${q.n}` });
+      }
+    }
+  }
+  const playable = ALL.filter(x => x.ok && !x.music).length, songs = ALL.filter(x => x.ok && x.music).length;
+  $('#stat').innerHTML = `<b>${BANK.length}</b> trivia nights · <b>${ALL.length.toLocaleString()}</b> questions · <b>${playable.toLocaleString()}</b> playable · <b>${songs}</b> songs`;
+}
+
+/* ---------- play ---------- */
+function pool() {
+  const tie = $('#o-tie').checked, yr = $('#o-year').checked, mus = $('#o-music').checked && Clips.available !== false;
+  const now = new Date(); const cut = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+  const cutS = `${cut.getFullYear()}-${String(cut.getMonth()+1).padStart(2,'0')}-${String(cut.getDate()).padStart(2,'0')}`;
+  return ALL.filter(x => x.ok && (mus || !x.music) && (tie || x.sec.kind !== 'tiebreak') && (!yr || x.set.date >= cutS));
+}
+function startRandom() {
+  mode = 'random'; roundName = '';
+  $('#p-round').hidden = true; $('#p-opts').hidden = false;
+  nextRandom();
+}
+function nextRandom() {
+  const p = pool();
+  if (!p.length) { cur = null; render(); return; }
+  let pick; do { pick = p[Math.floor(Math.random() * p.length)]; } while (p.length > 1 && cur && pick === cur);
+  cur = pick; result = null; render();
+}
+let deckTheme = '', deckPts = 0, deckMax = 0, themeStage = null, deckMusic = false;
+function startDeck(items, name, theme) {
+  mode = 'deck'; deck = items; idx = 0; roundName = name;
+  deckMusic = items.length > 0 && items.every(x => x.music);
+  deckTheme = theme || ''; deckPts = 0; deckMax = 0; themeStage = null;
+  if (deckMusic) items.slice(0, 3).forEach(x => Clips.find(x.q).catch(() => {}));
+  $('#p-round').hidden = false; $('#p-opts').hidden = true;
+  cur = deck[0]; result = null; render();
+}
+function next() {
+  result = null; stopClip();
+  if (mode === 'random') return nextRandom();
+  idx++; cur = deck[idx] || null;
+  if (deckMusic) deck.slice(idx + 1, idx + 3).forEach(x => Clips.find(x.q).catch(() => {}));
+  if (!cur && deckTheme && !themeStage) themeStage = { done: false };
+  render();
+}
+let result = null; // {ok, input, res, gaveUp, prevStreak, fixed}
+function submit(gaveUp) {
+  if (result || !cur) return;
+  const input = gaveUp ? '' : $('#a-in').value.trim();
+  if (!gaveUp && !input) { $('#a-in').focus(); return; }
+  const res = gaveUp ? { ok: false } : Matcher.check(input, cur.q.a, { cat: cur.sec.name, q: cur.q.q, kind: cur.sec.kind });
+  result = { ok: res.ok, input, res, gaveUp, prevStreak: state.s };
+  state.t++;
+  if (res.ok) { state.r++; state.s++; state.best = Math.max(state.best, state.s); } else state.s = 0;
+  paintScore(); render();
+}
+function overrule() { // "I was right"
+  if (!result || result.ok) return;
+  result.ok = true; result.fixed = true;
+  state.r++; state.s = result.prevStreak + 1; state.best = Math.max(state.best, state.s);
+  paintScore(); render();
+}
+function paintScore() {
+  $('#sc-r').textContent = state.r; $('#sc-t').textContent = state.t; $('#sc-s').textContent = state.s;
+  $('#sc-best').textContent = `Best streak this session: ${state.best}`;
+}
+function verdict() {
+  const { ok, res, gaveUp, fixed, input } = result;
+  let head = ok ? (fixed ? 'Counted as right' : 'Correct!') : gaveUp ? 'Here it is' : 'Not quite';
+  let note = '';
+  if (res.tie) note = `You were off by ${res.off < 0.0005 ? '0' : (res.off * 100).toFixed(res.off < 0.1 ? 1 : 0)}%${ok ? ' — within 10%, close enough' : ''}.`;
+  else if (res.need > 1 && !gaveUp) note = `You named ${res.got} of ${res.need}.`;
+  else if (res.tooMany) note = 'That was a lot of guesses at once.';
+  return `<div class="verdict ${ok ? 'yes' : 'no'}">
+      <div class="vh">${head}</div>
+      ${input ? `<div class="you">You said: <b>${esc(input)}</b></div>` : ''}
+      <div class="lab">Answer</div><div class="val">${esc(cur.q.a)}</div>
+      ${note ? `<div class="you">${esc(note)}</div>` : ''}
+    </div>
+    <div class="row"><button class="btn main" id="b-next">Next question</button>${!ok && !gaveUp ? '<button class="btn" id="b-fix">I was right — count it</button>' : ''}</div>`;
+}
+function render() {
+  const c = $('#qcard');
+  if (mode === 'deck') {
+    const n = deck.length, done = Math.min(idx + (result ? 1 : 0), n);
+    $('#round-name').textContent = roundName;
+    $('#round-bar').style.width = `${(done / n) * 100}%`;
+    $('#round-txt').textContent = idx < n ? `${deckMusic ? 'Song' : 'Question'} ${idx + 1} of ${n}` : deckTheme && !(themeStage && themeStage.final) ? 'Last step: the theme' : `Round done — ${n} ${deckMusic ? 'songs' : 'questions'}`;
+    $('#round-pts').hidden = !deckMusic;
+    $('#round-pts').textContent = `${deckPts} of ${deckMax} points`;
+  }
+  if (!cur && themeStage && !themeStage.final) return renderTheme(c);
+  if (cur && cur.music) return renderMusic(c);
+  if (!cur) {
+    c.innerHTML = mode === 'deck'
+      ? `<span class="chip">Round complete</span><p class="qtext">That's the whole round${deckMusic ? ` — ${deckPts} of ${deckMax} points` : ''}.</p><div class="row"><a class="btn main" href="${deckMusic ? '#music' : '#category'}" style="text-decoration:none;display:inline-flex;align-items:center">Pick another ${deckMusic ? 'round' : 'category'}</a><button class="btn" id="b-again">Play it again</button></div>`
+      : `<p class="qtext">No questions match these settings.</p>`;
+    const a = $('#b-again'); if (a) a.onclick = () => startDeck(deckMusic ? deck.slice() : shuffle(deck.slice()), roundName, deckTheme);
+    return;
+  }
+  const { set, sec, q, label } = cur;
+  const name = sec.kind === 'tiebreak' ? 'Tie-breaker' : sec.name;
+  const short = q.q.length < 24;
+  const tie = sec.kind === 'tiebreak';
+  c.innerHTML = `
+    <span class="chip">${esc(name)}</span>
+    <p class="qtext${short ? ' short' : ''}">${esc(q.q)}</p>
+    ${tie && !result ? '<p class="tienote"><b>Within 10% counts.</b> Answer with a number. If the real answer is 200, anything from 180 to 220 is right.</p>' : ''}
+    ${result ? verdict() : `
+    <form class="answer" id="a-form" autocomplete="off">
+      <label for="a-in" class="lab">${tie ? 'Your best guess (a number, within 10% counts)' : 'Your answer'}</label>
+      <div class="arow"><input id="a-in" type="text" inputmode="${tie ? 'decimal' : 'text'}" enterkeyhint="go" spellcheck="false" autocapitalize="off" placeholder="${tie ? 'e.g. 250' : 'Type your answer'}"><button class="btn main" type="submit">Submit</button></div>
+      <div class="row"><button class="btn" type="button" id="b-give">Show answer</button><button class="btn" type="button" id="b-skip">Skip</button></div>
+    </form>`}
+    <div class="cite"><span><b>Q ${esc(label)}</b> from <a href="#set-${esc(set.id)}">${esc(fmt(set.date))}</a></span></div>`;
+  c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+  if (result) {
+    $('#b-next').onclick = next; $('#b-next').focus({ preventScroll: true });
+    const f = $('#b-fix'); if (f) f.onclick = overrule;
+  } else {
+    $('#a-form').onsubmit = e => { e.preventDefault(); submit(false); };
+    $('#b-give').onclick = () => submit(true);
+    $('#b-skip').onclick = next;
+    if (!$('#v-play').hidden) $('#a-in').focus({ preventScroll: true });
+  }
+}
+$('#o-tie').onchange = $('#o-year').onchange = $('#o-music').onchange = () => mode === 'random' && nextRandom();
+
+/* ---------- music ---------- */
+const AUD = new Audio(); AUD.preload = 'auto';
+const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>';
+let clipFor = null, clipInfo = null;
+function stopClip() { try { AUD.pause(); } catch (e) {} }
+function paintPlayer() {
+  const b = $('#p-btn'); if (!b) return;
+  b.innerHTML = AUD.paused ? PLAY : PAUSE;
+  b.setAttribute('aria-label', AUD.paused ? 'Play clip' : 'Pause clip');
+  const bar = $('#p-bar'); if (bar) bar.style.width = `${AUD.duration ? (AUD.currentTime / AUD.duration) * 100 : 0}%`;
+  const st = $('#p-st'); if (st && clipInfo && clipFor === cur) st.textContent = AUD.paused ? (AUD.currentTime ? 'Paused' : 'Press play') : 'Playing';
+}
+AUD.addEventListener('timeupdate', paintPlayer); AUD.addEventListener('play', paintPlayer); AUD.addEventListener('pause', paintPlayer);
+AUD.addEventListener('ended', () => { AUD.currentTime = 0; paintPlayer(); });
+function loadClip(item) {
+  const st = $('#p-st'), btn = $('#p-btn');
+  if (clipFor === item && clipInfo) { btn.disabled = false; st.textContent = 'Press play'; paintPlayer(); return; }
+  clipFor = item; clipInfo = null; stopClip(); AUD.removeAttribute('src');
+  btn.disabled = true; st.textContent = 'Finding the clip…';
+  Clips.find(item.q).then(v => {
+    if (clipFor !== item) return;
+    if (!v) { st.textContent = 'No clip found for this one. Skip it, or guess anyway.'; return; }
+    clipInfo = v; AUD.src = v.url; btn.disabled = false; st.textContent = 'Press play'; paintPlayer();
+  }, () => {
+    if (clipFor !== item) return;
+    st.textContent = "Song clips can't play here. Use the GitHub version of this site.";
+  });
+}
+function playerHTML() {
+  return `<div class="player"><button class="pbtn" id="p-btn" type="button" aria-label="Play clip" disabled>${PLAY}</button>
+    <div class="pmid"><div class="pbar"><i id="p-bar"></i></div><span class="pst" id="p-st">Finding the clip…</span></div></div>`;
+}
+const artistCands = q => [...(q.artists || []), q.artist || ''].filter(Boolean);
+function checkMusic(q, song, art) {
+  const lit = { literal: true };
+  const titleOk = !!song && [q.title, ...(q.alt_titles || [])].some(t => Matcher.check(song, t, lit).ok);
+  if (q.ask === 'show') return { titleOk, artistOk: titleOk, pts: titleOk ? 2 : 0 };
+  const cands = artistCands(q);
+  const pieces = art ? [art, ...art.split(/\s*(?:,|&|\band\b|\bft\.?|\bfeat\.?|\/)\s*/i).filter(Boolean)] : [];
+  const artistOk = pieces.some(p => cands.some(c => Matcher.check(p, c, lit).ok));
+  return { titleOk, artistOk, pts: (titleOk ? 1 : 0) + (artistOk ? 1 : 0) };
+}
+function songLine(q) {
+  const who = q.ask === 'show' ? '' : (q.artist || (q.artists || [])[0] || '');
+  return `${q.title}${who ? ' — ' + who : ''}${q.year ? ' (' + q.year + ')' : ''}`;
+}
+function submitMusic(gaveUp) {
+  if (result || !cur) return;
+  const song = gaveUp ? '' : ($('#m-song')?.value || '').trim(), art = gaveUp ? '' : ($('#m-art')?.value || '').trim();
+  if (!gaveUp && !song && !art) { $('#m-song').focus(); return; }
+  const r = gaveUp ? { titleOk: false, artistOk: false, pts: 0 } : checkMusic(cur.q, song, art);
+  result = { music: true, ...r, song, art, gaveUp, prevStreak: state.s };
+  state.t++;
+  if (r.titleOk) { state.r++; state.s++; state.best = Math.max(state.best, state.s); } else state.s = 0;
+  if (mode === 'deck') { deckPts += r.pts; deckMax += 2; }
+  paintScore(); render();
+}
+function overruleMusic() {
+  if (!result || result.pts === 2) return;
+  if (mode === 'deck') deckPts += 2 - result.pts;
+  if (!result.titleOk) { state.r++; state.s = result.prevStreak + 1; state.best = Math.max(state.best, state.s); }
+  Object.assign(result, { titleOk: true, artistOk: true, pts: 2, fixed: true });
+  paintScore(); render();
+}
+function renderMusic(c) {
+  const { set, sec, q, label } = cur, show = q.ask === 'show';
+  let body;
+  if (result) {
+    const { titleOk, artistOk, pts, gaveUp, fixed, song, art } = result;
+    const head = fixed ? 'Counted as right' : gaveUp ? 'Here it is' : pts === 2 ? 'Nailed it!' : pts === 1 ? 'Half right' : 'Not quite';
+    const ok = pts === 2 || (pts === 1 && !gaveUp);
+    body = `<div class="verdict ${pts === 2 ? 'yes' : 'no'}">
+        <div class="vh">${head}</div>
+        ${!gaveUp ? `<div class="marks"><span class="mark ${titleOk ? 'y' : 'n'}">${show ? 'Show' : 'Song'} ${titleOk ? '✓' : '✗'}</span>${show ? '' : `<span class="mark ${artistOk ? 'y' : 'n'}">Artist ${artistOk ? '✓' : '✗'}</span>`}</div>` : ''}
+        ${song || art ? `<div class="you">You said: <b>${esc([song, art].filter(Boolean).join(' — '))}</b></div>` : ''}
+        <div class="lab">Answer</div><div class="val">${esc(songLine(q))}</div>
+        ${q.note ? `<div class="you">${esc(q.note)}</div>` : ''}
+        ${clipInfo && clipFor === cur && clipInfo.link ? `<a class="alink" href="${esc(clipInfo.link)}" target="_blank" rel="noopener">Listen on Apple Music</a>` : ''}
+      </div>
+      <div class="row"><button class="btn main" id="b-next">${mode === 'deck' && idx === deck.length - 1 ? (deckTheme ? 'Guess the theme' : 'Finish round') : 'Next song'}</button>${pts < 2 && !gaveUp ? '<button class="btn" id="b-fix">I was right — count it</button>' : ''}</div>`;
+  } else {
+    body = `<form class="answer" id="m-form" autocomplete="off">
+        <div class="mfields">
+          <label><span class="lab">${show ? 'TV show' : 'Song'}</span><input id="m-song" type="text" enterkeyhint="${show ? 'go' : 'next'}" spellcheck="false" autocapitalize="off" placeholder="${show ? 'Name the show' : 'Song title'}"></label>
+          ${show ? '' : '<label><span class="lab">Artist</span><input id="m-art" type="text" enterkeyhint="go" spellcheck="false" autocapitalize="off" placeholder="Who sings it"></label>'}
+        </div>
+        <div class="row"><button class="btn main" type="submit">Submit</button><button class="btn" type="button" id="b-give">Show answer</button><button class="btn" type="button" id="b-skip">Skip</button></div>
+      </form>`;
+  }
+  c.innerHTML = `<span class="chip">${esc(sec.name)}${show ? ' · name the show' : ''}</span>
+    ${playerHTML()}
+    ${body}
+    <div class="cite"><span><b>Q ${esc(label)}</b> from <a href="#set-${esc(set.id)}">${esc(fmt(set.date))}</a></span></div>`;
+  c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+  $('#p-btn').onclick = () => { if (AUD.paused) AUD.play().catch(() => { $('#p-st').textContent = 'Tap play again to start the clip.'; }); else AUD.pause(); };
+  loadClip(cur);
+  if (result) {
+    $('#b-next').onclick = next; $('#b-next').focus({ preventScroll: true });
+    const f = $('#b-fix'); if (f) f.onclick = overruleMusic;
+  } else {
+    $('#m-form').onsubmit = e => { e.preventDefault(); submitMusic(false); };
+    const sIn = $('#m-song'), aIn = $('#m-art');
+    if (aIn) sIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !aIn.value.trim()) { e.preventDefault(); aIn.focus(); } });
+    $('#b-give').onclick = () => submitMusic(true);
+    $('#b-skip').onclick = () => { if (mode === 'deck') deckMax += 2; next(); };
+    if (!$('#v-play').hidden) sIn.focus({ preventScroll: true });
+  }
+}
+function renderTheme(c) {
+  const t = themeStage;
+  c.innerHTML = `<span class="chip">${esc(roundName)}</span>
+    <p class="qtext">What ties these songs together?</p>
+    ${t.done ? `<div class="verdict ${t.ok ? 'yes' : 'no'}"><div class="vh">${t.ok ? '+2 for the theme' : 'No theme points'}</div>
+        ${t.input ? `<div class="you">You said: <b>${esc(t.input)}</b></div>` : ''}
+        <div class="lab">Theme</div><div class="val">${esc(deckTheme)}</div></div>
+      <div class="row"><button class="btn main" id="b-fin">See your score</button></div>`
+    : t.input !== undefined ? `<div class="verdict"><div class="you">You said: <b>${esc(t.input || '(nothing)')}</b></div>
+        <div class="lab">Theme</div><div class="val">${esc(deckTheme)}</div>
+        <div class="you">Themes are worded loosely, so you judge this one.</div></div>
+      <div class="row"><button class="btn good" id="t-y">I got it</button><button class="btn bad" id="t-n">I missed it</button></div>`
+    : `<form class="answer" id="t-form" autocomplete="off"><label for="t-in" class="lab">The theme, worth 2 points</label>
+        <div class="arow"><input id="t-in" type="text" placeholder="e.g. songs about the weather"><button class="btn main" type="submit">Submit</button></div></form>`}`;
+  const f = $('#t-form'); if (f) { f.onsubmit = e => { e.preventDefault(); t.input = $('#t-in').value.trim(); render(); }; $('#t-in').focus({ preventScroll: true }); }
+  const y = $('#t-y'), n = $('#t-n');
+  if (y) { y.onclick = () => { t.ok = true; t.done = true; deckPts += 2; deckMax += 2; render(); }; n.onclick = () => { t.ok = false; t.done = true; deckMax += 2; render(); }; y.focus({ preventScroll: true }); }
+  const fin = $('#b-fin'); if (fin) { fin.onclick = () => { themeStage.final = true; render(); }; fin.focus({ preventScroll: true }); }
+}
+let MROUNDS = [];
+function buildMusic() {
+  for (const b of BANK) for (const s of b.sections) {
+    if (s.kind !== 'music') continue;
+    const items = ALL.filter(x => x.sec === s && x.ok);
+    if (items.length) MROUNDS.push({ set: b, sec: s, items });
+  }
+}
+function startMusicRound(r) {
+  let extra = r.sec.name.replace(/^music\s*(round)?\s*[-–—:]*\s*/i, '').replace(/^\((.*)\)$/, '$1');
+  if (r.sec.theme && extra.toLowerCase() === r.sec.theme.toLowerCase()) extra = '';
+  startDeck(r.items.slice(), `Music · ${fmt(r.set.date)}${extra ? ' · ' + extra : ''}`, r.sec.theme);
+  location.hash = 'play';
+}
+function paintMusic() {
+  $('#m-rounds').innerHTML = MROUNDS.map((r, i) => {
+    let extra = r.sec.name.replace(/^music\s*(round)?\s*[-–—:]*\s*/i, '').replace(/^\((.*)\)$/, '$1');
+    if (r.sec.theme && extra.toLowerCase() === r.sec.theme.toLowerCase()) extra = '';
+    return `<button class="tile" data-m="${i}"><b>${esc(fmt(r.set.date))}</b><span>${r.items.length} songs${extra ? ' · ' + esc(extra) : ''}${r.sec.theme ? ' · has a theme' : ''}</span></button>`;
+  }).join('');
+  musicNote();
+}
+function musicNote() {
+  const off = Clips.available === false;
+  const msg = "Song clips can't play on this copy of the site (outside audio is blocked here). Open the GitHub version to play music rounds.";
+  $('#m-note').hidden = !off; $('#m-note').textContent = msg;
+  $('#o-music-note').hidden = !off; $('#o-music-note').textContent = off ? 'Music needs the GitHub version of the site.' : '';
+  $('#o-music').disabled = off;
+}
+$('#m-rounds').addEventListener('click', e => { const t = e.target.closest('.tile'); if (t) startMusicRound(MROUNDS[+t.dataset.m]); });
+$('#m-rand').onclick = () => startMusicRound(MROUNDS[Math.floor(Math.random() * MROUNDS.length)]);
+$('#m-mix').onclick = () => { startDeck(shuffle(MROUNDS.flatMap(r => r.items)).slice(0, 20), 'Music · 20 random songs'); location.hash = 'play'; };
+
+/* ---------- categories ---------- */
+let GROUPS = [], ROUNDS = [];
+function buildCats() {
+  const g = new Map();
+  for (const b of BANK) for (const s of b.sections) {
+    if (s.kind !== 'category') continue;
+    const items = ALL.filter(x => x.sec === s && x.ok);
+    if (!items.length) continue;
+    ROUNDS.push({ set: b, sec: s, items });
+    if (/^untitled$/i.test(s.name)) continue;
+    const k = groupKey(s.name);
+    if (!g.has(k)) g.set(k, { key: k, names: new Map(), rounds: [] });
+    const e = g.get(k); e.rounds.push({ set: b, sec: s, items });
+    e.names.set(s.name, (e.names.get(s.name) || 0) + 1);
+  }
+  GROUPS = [...g.values()].filter(e => e.rounds.length > 1).map(e => {
+    const title = [...e.names.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0];
+    return { ...e, title: title.replace(/^rapid round:\s*/i, '').replace(/\s[-–—]{1,3}\s.*$/, '').replace(/\s*\(.*$/, ''), items: e.rounds.flatMap(r => r.items) };
+  }).sort((a, b) => b.items.length - a.items.length);
+}
+function paintCats() {
+  const f = $('#c-q').value.trim().toLowerCase();
+  const m = t => !f || t.toLowerCase().includes(f);
+  $('#c-groups').innerHTML = GROUPS.filter(e => m(e.title) || e.rounds.some(r => m(r.sec.name))).map(e =>
+    `<button class="tile big" data-g="${esc(e.key)}"><b>${esc(e.title)}</b><span>${e.items.length} questions · ${e.rounds.length} nights</span></button>`).join('') || '<p class="muted">No recurring category matches.</p>';
+  $('#c-rounds').innerHTML = ROUNDS.filter(r => m(r.sec.name)).map((r, i) =>
+    `<button class="tile" data-r="${ROUNDS.indexOf(r)}"><b>${esc(r.sec.name)}</b><span>${esc(fmt(r.set.date))} · ${r.items.length} questions</span></button>`).join('') || '<p class="muted">No round matches.</p>';
+}
+$('#c-q').oninput = paintCats;
+$('#v-category').addEventListener('click', e => {
+  const t = e.target.closest('.tile'); if (!t) return;
+  if (t.dataset.g) { const g = GROUPS.find(x => x.key === t.dataset.g); startDeck(shuffle(g.items.slice()), `${g.title} · all nights`); location.hash = 'play'; }
+  else { const r = ROUNDS[+t.dataset.r]; startDeck(r.items.slice(), `${r.sec.name} · ${fmt(r.set.date)}`); location.hash = 'play'; }
+});
+
+/* ---------- archive ---------- */
+function paintArchive() {
+  const by = {};
+  for (const b of BANK) (by[b.date.slice(0, 4)] ||= []).push(b);
+  $('#a-list').innerHTML = Object.keys(by).sort().reverse().map(y => `
+    <div class="year"><h2>${y}</h2><div class="nights">${by[y].map(b => {
+      const n = b.sections.reduce((t, s) => t + s.questions.length, 0);
+      const cats = b.sections.filter(s => s.kind === 'category' || s.kind === 'music').map(s => s.name).join(' · ');
+      return `<a class="night" href="#set-${esc(b.id)}"><b>${esc(fmt(b.date))}</b><p>${esc(cats)}</p><p>${n} questions</p></a>`;
+    }).join('')}</div></div>`).join('');
+}
+function paintSet(id) {
+  const b = SETS[id], v = $('#v-set');
+  if (!b) { v.innerHTML = '<p>That trivia night was not found. <a class="back" href="#archive">Back to the archive</a></p>'; return; }
+  v.innerHTML = `
+    <p><a class="back" href="#archive">← All trivia nights</a></p>
+    <h2>Trivia night · ${esc(fmt(b.date))}</h2>
+    <div class="tools" style="margin-top:16px">
+      <label class="chk"><input type="checkbox" id="s-hide" checked> Blur answers (hover or tap to peek)</label>
+      <button class="btn main" id="s-play">Play this night</button>
+    </div>
+    <div id="s-body" class="hideans">${b.sections.map(s => `
+      <div class="setcat"><h3>${s.kind === 'tiebreak' ? 'Tie-breakers' : `Category ${esc(s.num)}: ${esc(s.name)}`}
+        ${s.kind === 'music' ? '<small>Music round</small>' : ''}${s.theme ? `<small>Theme: <span class="a">${esc(s.theme)}</span></small>` : ''}</h3>
+      <ol class="qs">${s.questions.map(q => `<li><span class="n">${esc(s.num)}.${q.n}</span><div>
+        ${s.kind === 'music' ? `<button class="mini" type="button" data-clip="${esc(s.num)}|${q.n}">Play clip</button><span class="a">${esc(q.title ? songLine(q) : q.a)}</span>${q.note ? `<span class="match">${esc(q.note)}</span>` : ''}<span class="match" id="mt-${esc(s.num)}-${q.n}"></span>` : `<div>${esc(q.q)}</div>
+        <div class="a">${q.a ? esc(q.a) : '<span class="tag">answer not in host doc</span>'}</div>`}
+        ${(q.flags || []).includes('image') || s.img ? '<span class="tag">picture question</span>' : ''}${(q.flags || []).includes('suggested') ? '<span class="tag">answer added by Claude, needs checking</span>' : ''}${(q.flags || []).includes('dropped') ? '<span class="tag">not used in play</span>' : ''}</div></li>`).join('')}</ol></div>`).join('')}</div>`;
+  $('#s-hide').onchange = e => $('#s-body').classList.toggle('hideans', e.target.checked);
+  $('#s-body').addEventListener('click', e => {
+    const a = e.target.closest('.a'); if (a) a.style.filter = 'none';
+    const pb = e.target.closest('[data-clip]'); if (!pb) return;
+    const [num, n] = pb.dataset.clip.split('|');
+    const sec = b.sections.find(x => x.num === num), q = sec.questions.find(x => String(x.n) === n);
+    const out = $(`#mt-${num}-${n}`);
+    if (pb.dataset.on) { stopClip(); delete pb.dataset.on; pb.textContent = 'Play clip'; return; }
+    for (const o of document.querySelectorAll('[data-clip][data-on]')) { delete o.dataset.on; o.textContent = 'Play clip'; }
+    out.textContent = 'Finding the clip…'; out.className = 'match';
+    Clips.find(q).then(v => {
+      if (!v) { out.textContent = 'No clip found.'; out.className = 'match warn'; return; }
+      out.textContent = `Clip: ${v.track} — ${v.artist}${v.sure ? '' : ' (might be the wrong song)'}`; out.className = v.sure ? 'match' : 'match warn';
+      clipFor = null; AUD.src = v.url; AUD.play().then(() => { pb.dataset.on = '1'; pb.textContent = 'Stop'; }, () => {});
+    }, () => { out.textContent = "Clips can't play on this copy of the site."; out.className = 'match warn'; });
+  });
+  $('#s-play').onclick = () => { const items = ALL.filter(x => x.set === b && x.ok && (!x.music || Clips.available !== false)); startDeck(items, `Trivia night · ${fmt(b.date)}`); location.hash = 'play'; };
+}
+
+/* ---------- routing ---------- */
+function go(view) {
+  for (const s of document.querySelectorAll('.view')) s.hidden = true;
+  $(`#v-${view}`).hidden = false;
+  if (view !== 'play') stopClip();
+  const tab = view === 'play' ? (mode === 'random' ? 'random' : deckMusic ? 'music' : 'category') : view === 'set' ? 'archive' : view;
+  for (const a of document.querySelectorAll('nav a')) a.dataset.v === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+}
+function route() {
+  const h = location.hash.slice(1);
+  if (h.startsWith('set-')) { go('set'); paintSet(h.slice(4)); window.scrollTo(0, 0); }
+  else if (h === 'category') { go('category'); paintCats(); }
+  else if (h === 'archive') { go('archive'); }
+  else if (h === 'music') { go('music'); paintMusic(); }
+  else if (h === 'play' && mode === 'deck') { go('play'); render(); }
+  else { if (mode !== 'random') startRandom(); go('play'); $('#a-in')?.focus({ preventScroll: true }); }
+}
+window.addEventListener('hashchange', route);
+
+fetch('bank.json').then(r => r.json()).then(bank => {
+  build(bank); buildCats(); buildMusic(); paintArchive(); paintScore(); route();
+  Clips.probe().then(() => { musicNote(); if (Clips.available === false && mode === 'random' && cur && cur.music) nextRandom(); });
+}).catch(() => { $('#stat').textContent = 'Could not load the question bank.'; });
+}
+</script>
+</body>
+</html>
