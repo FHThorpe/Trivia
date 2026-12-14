@@ -28,3 +28,14 @@ The "Report a problem" button sends reports to a Google Form, so reporters don't
 4. In the form's **Responses** tab, use ⋮ → **Get email notifications for new responses**.
 
 If `config.json` has no form link, the button falls back to a pre-filled GitHub issue (needs a GitHub account).
+
+## Survival leaderboard
+
+Scores go to a second Google Form and are read back from its response Sheet.
+
+1. Make a Google Form with two **Short answer** questions, in this order: **Name** and **Streak**.
+2. ⋮ → **Get pre-filled link**: type `test` for Name and `1` for Streak, click **Get link**, copy it into `config.json` as `"leaderboardForm"`.
+3. In the form's **Responses** tab click **Link to Sheets** and create a new sheet.
+4. In that sheet click **Share** → General access → **Anyone with the link** (Viewer). Copy the link into `config.json` as `"leaderboardSheet"`.
+
+To remove a score, delete its row in the sheet. Names with slurs or hate terms are blocked when posting and hidden when shown.
