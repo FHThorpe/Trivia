@@ -4,15 +4,17 @@ const Matcher = (() => {
     first:1, second:2, third:3, fourth:4, fifth:5, sixth:6, seventh:7, eighth:8, ninth:9, tenth:10, eleventh:11, twelfth:12 };
   const ROMAN = { ii:2, iii:3, iv:4, vi:6, vii:7, viii:8, ix:9, xi:11, xii:12, xiii:13, xiv:14, xv:15, xvi:16 };
   const STOP = new Set(['the', 'a', 'an', 'of', 'and', 'jr', 'sr']);
+  const STATES = { al:'alabama', ak:'alaska', az:'arizona', ar:'arkansas', ca:'california', co:'colorado', ct:'connecticut', de:'delaware', dc:'district of columbia', fl:'florida', ga:'georgia', hi:'hawaii', id:'idaho', il:'illinois', in:'indiana', ia:'iowa', ks:'kansas', ky:'kentucky', la:'louisiana', me:'maine', md:'maryland', ma:'massachusetts', mi:'michigan', mn:'minnesota', ms:'mississippi', mo:'missouri', mt:'montana', ne:'nebraska', nv:'nevada', nh:'new hampshire', nj:'new jersey', nm:'new mexico', ny:'new york', nc:'north carolina', nd:'north dakota', oh:'ohio', ok:'oklahoma', or:'oregon', pa:'pennsylvania', ri:'rhode island', sc:'south carolina', sd:'south dakota', tn:'tennessee', tx:'texas', ut:'utah', vt:'vermont', va:'virginia', wa:'washington', wv:'west virginia', wi:'wisconsin', wy:'wyoming' };
 
   function norm(s) {
     s = String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/&/g, ' and ').replace(/['’`]/g, '').replace(/[^a-z0-9.]+/g, ' ').replace(/(?<!\d)\.|\.(?!\d)/g, ' ');
-    return s.split(/\s+/).filter(Boolean).map(t => {
+    return s.split(/\s+/).filter(Boolean).flatMap(t => {
       t = t.replace(/^(\d+)(st|nd|rd|th)$/, '$1');
-      if (t in NUM) return String(NUM[t]);
-      if (t in ROMAN) return String(ROMAN[t]);
-      return t;
+      if (t in NUM) return [String(NUM[t])];
+      if (t in ROMAN) return [String(ROMAN[t])];
+      if (t in STATES && STATES[t].includes(' ')) return STATES[t].split(' '); // ny -> new york
+      return [t];
     });
   }
   const sig = toks => { const f = toks.filter(t => !STOP.has(t)); return f.length ? f : toks; };
@@ -31,6 +33,7 @@ const Matcher = (() => {
   const allow = len => len <= 3 ? 0 : len <= 6 ? 1 : len <= 10 ? 2 : Math.floor(len * 0.25);
   const close = (a, b, max) => {
     if (a === b) return true;
+    if (STATES[a] === b || STATES[b] === a) return true; // ca ~ california
     if (/^\d+$/.test(a) || /^\d+$/.test(b)) return false; // numbers must match exactly
     return dist(a, b) <= Math.min(max ?? 99, allow(Math.max(a.length, b.length)));
   };
@@ -63,6 +66,8 @@ const Matcher = (() => {
     const anyOf = /\bany\b|\beither\b/i.test(a + ' ' + (ctx.q || ''));
     // host notes such as "I will accept any of 3 correct answers / La Paz, Sucre, Quito"
     let chunks = a.split(/\s\/\s/).map(s => s.trim()).filter(Boolean);
+    const tb = chunks.findIndex(c => /^tie\s*break/i.test(c));
+    if (tb > 0) chunks = chunks.slice(0, tb); // embedded tie-break notes are not answer variants
     chunks = chunks.filter(c => !/\b(accept|answers?|acceptable)\b/i.test(c) || chunks.length === 1);
     const alts = chunks.flatMap(c => c.split(/\s+(?:or|OR)\s+|;\s*/));
     const variantsOf = s => {
