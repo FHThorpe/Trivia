@@ -66,8 +66,8 @@ const Matcher = (() => {
     const anyOf = /\bany\b|\beither\b/i.test(a + ' ' + (ctx.q || ''));
     // host notes such as "I will accept any of 3 correct answers / La Paz, Sucre, Quito"
     let chunks = a.split(/\s\/\s/).map(s => s.trim()).filter(Boolean);
-    const tb = chunks.findIndex(c => /^tie\s*break/i.test(c));
-    if (tb > 0) chunks = chunks.slice(0, tb); // embedded tie-break notes are not answer variants
+    const tb = chunks.findIndex(c => /^tie\s*break/i.test(c) || /^simon says\b/i.test(c) || /^-{3,}/.test(c) || /^anagrams\b[^/]*:/i.test(c));
+    if (tb > 0) chunks = chunks.slice(0, tb); // embedded host notes (tie-breaks, Simon Says, section dividers) are not answer variants
     chunks = chunks.filter(c => !/\b(accept|answers?|acceptable)\b/i.test(c) || chunks.length === 1);
     const alts = chunks.flatMap(c => c.split(/\s+(?:or|OR)\s+|;\s*/));
     const variantsOf = s => {
