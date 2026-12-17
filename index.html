@@ -330,7 +330,7 @@ function build(bank) {
     }
   }
   const playable = ALL.filter(x => x.ok && !x.music).length, songs = ALL.filter(x => x.ok && x.music).length;
-  $('#stat').innerHTML = `<b>${BANK.length}</b> trivia nights · <b>${ALL.length.toLocaleString()}</b> questions · <b>${playable.toLocaleString()}</b> playable · <b>${songs}</b> songs`;
+  $('#stat').innerHTML = `<b>${BANK.length}</b> trivia nights · <b>${playable.toLocaleString()}</b> playable questions · <b>${songs}</b> songs`;
 }
 
 /* ---------- play ---------- */
