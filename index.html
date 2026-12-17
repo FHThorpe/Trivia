@@ -899,5 +899,12 @@ fetch('bank.json').then(r => r.json()).then(bank => {
 }).catch(() => { $('#stat').textContent = 'Could not load the question bank.'; });
 }
 </script>
+<script>
+  // GoatCounter: cookieless traffic stats. Count manually so #play/#random/#board modes are told apart.
+  window.goatcounter = { no_onload: true };
+  function gcCount() { if (window.goatcounter.count) window.goatcounter.count({ path: location.pathname + location.hash }); }
+  window.addEventListener('hashchange', gcCount);
+</script>
+<script data-goatcounter="https://fhthorpe.goatcounter.com/count" async src="//gc.zgo.at/count.js" onload="gcCount()"></script>
 </body>
 </html>
