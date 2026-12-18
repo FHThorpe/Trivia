@@ -48,8 +48,9 @@ const Matcher = (() => {
     if (!partialOK) return false;
     // "Cruise" for "Tom Cruise", "Baikal" for "Lake Baikal", "Rubicon" for "Crossing the Rubicon"
     if (B.length === 2 && A.length === 1 && B[1].length >= 4 && close(A[0], B[1], 1)) return true;
-    // "Eric Remarque" for "Erich Maria Remarque": several typed words, all in the answer, including its last word
-    if (A.length >= 2 && A.length < B.length && close(A[A.length - 1], B[B.length - 1], 1) && A.every(a => B.some(b => close(a, b, 1)))) return true;
+    // "Eric Remarque" for "Erich Maria Remarque": several typed words, all in the answer, including its first and last words
+    // (first word required so "Republic of Congo" does not count for "Democratic Republic of the Congo")
+    if (A.length >= 2 && A.length < B.length && close(A[0], B[0], 1) && close(A[A.length - 1], B[B.length - 1], 1) && A.every(a => B.some(b => close(a, b, 1)))) return true;
     // typed more than needed: "Lake Baikal in Russia" contains every word of the answer
     if (A.length > B.length && B.length >= 2 && B.every(b => A.some(a => close(a, b)))) return true;
     return false;
