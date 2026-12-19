@@ -376,13 +376,14 @@ function startDeck(items, name, hash = '') {
   $('#p-round').hidden = false; $('#p-opts').hidden = true;
   cur = deck[0]; result = null; render();
 }
-$('#round-share').onclick = () => {
-  const url = location.origin + location.pathname + '#' + shareHash, btn = $('#round-share');
-  const done = () => { btn.textContent = 'Link copied'; };
-  if (navigator.share) navigator.share({ title: roundName, url }).catch(() => {});
+function shareLink(hash, title, btn) {
+  const url = location.origin + location.pathname + '#' + hash;
+  const done = () => { if (btn) btn.textContent = 'Link copied'; };
+  if (navigator.share) navigator.share({ title, url }).catch(() => {});
   else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => prompt('Copy this link:', url));
   else prompt('Copy this link:', url);
-};
+}
+$('#round-share').onclick = () => shareLink(shareHash, roundName, $('#round-share'));
 function next() {
   result = null; stopClip();
   if (mode === 'random') return nextRandom();
@@ -440,7 +441,8 @@ function render() {
     $('#round-txt').textContent = cur && cur.theme ? 'Guess the theme' : idx < n ? `${deckMusic ? 'Song' : 'Question'} ${idx + 1} of ${n}` : `Round done — ${n} ${deckMusic ? 'steps' : 'questions'}`;
     $('#round-pts').hidden = !deckMusic;
     $('#round-pts').textContent = `${deckPts} of ${deckMax} points`;
-    const sh = $('#round-share'); sh.hidden = !shareHash; if (shareHash) sh.textContent = 'Copy link to this round';
+    const sh = $('#round-share'); sh.hidden = !shareHash;
+    if (shareHash) sh.textContent = shareHash.startsWith('set-') ? 'Copy link to this week' : shareHash.startsWith('topic-') ? 'Copy link to this topic' : 'Copy link to this round';
   }
   if (mode === 'survival') {
     $('#round-name').textContent = 'Survival';
@@ -849,6 +851,7 @@ function paintSet(id) {
     <div class="tools" style="margin-top:16px">
       <label class="chk"><input type="checkbox" id="s-hide" checked> Blur answers (hover or tap to peek)</label>
       <button class="btn main" id="s-play">Play this night</button>
+      <button class="btn" id="s-share" type="button">Copy link to this week</button>
     </div>
     <div id="s-body" class="hideans">${b.sections.map(s => `
       <div class="setcat"><h3>${s.kind === 'tiebreak' ? 'Tie-breakers' : `Category ${esc(s.num)}: ${esc(s.name)}`}
@@ -877,7 +880,8 @@ function paintSet(id) {
       clipFor = null; AUD.src = v.url; AUD.play().then(() => { pb.dataset.on = '1'; pb.textContent = 'Stop'; }, () => {});
     }, () => { out.textContent = "Clips can't play on this copy of the site."; out.className = 'match warn'; });
   });
-  $('#s-play').onclick = () => { const items = ALL.filter(x => x.set === b && x.ok && (!x.music || Clips.available !== false)); startDeck(items, `Trivia night · ${fmt(b.date)}`); location.hash = 'play'; };
+  $('#s-share').onclick = () => shareLink('set-' + b.id, `Trivia night · ${fmt(b.date)}`, $('#s-share'));
+  $('#s-play').onclick = () => { const items = ALL.filter(x => x.set === b && x.ok && (!x.music || Clips.available !== false)); startDeck(items, `Trivia night · ${fmt(b.date)}`, 'set-' + b.id); go('play'); };
 }
 
 /* ---------- routing ---------- */
