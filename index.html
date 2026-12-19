@@ -221,6 +221,7 @@ footer{color:var(--mut);font-size:14px;padding-block:24px 40px;border-top:1px so
      <div class="prog"><i id="round-bar" style="width:0"></i></div>
      <p class="muted" id="round-txt" style="margin:8px 0 0"></p>
      <p id="round-pts" class="pts" hidden></p>
+     <button class="btn" id="round-share" type="button" hidden style="margin-top:10px">Copy link to this round</button>
     </div>
     <div class="panel" id="p-opts">
      <h3>Question pool</h3>
@@ -365,15 +366,23 @@ function withThemes(items) {
   });
   return out;
 }
-function startDeck(items, name) {
+let shareHash = '';
+function startDeck(items, name, hash = '') {
   items = items.filter(x => !x.theme);
-  mode = 'deck'; deck = withThemes(items); idx = 0; roundName = name;
+  mode = 'deck'; deck = withThemes(items); idx = 0; roundName = name; shareHash = hash;
   deckMusic = items.length > 0 && items.every(x => x.music);
   deckPts = 0; deckMax = 0;
   if (deckMusic) items.slice(0, 3).forEach(x => Clips.find(x.q).catch(() => {}));
   $('#p-round').hidden = false; $('#p-opts').hidden = true;
   cur = deck[0]; result = null; render();
 }
+$('#round-share').onclick = () => {
+  const url = location.origin + location.pathname + '#' + shareHash, btn = $('#round-share');
+  const done = () => { btn.textContent = 'Link copied'; };
+  if (navigator.share) navigator.share({ title: roundName, url }).catch(() => {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => prompt('Copy this link:', url));
+  else prompt('Copy this link:', url);
+};
 function next() {
   result = null; stopClip();
   if (mode === 'random') return nextRandom();
@@ -431,6 +440,7 @@ function render() {
     $('#round-txt').textContent = cur && cur.theme ? 'Guess the theme' : idx < n ? `${deckMusic ? 'Song' : 'Question'} ${idx + 1} of ${n}` : `Round done — ${n} ${deckMusic ? 'steps' : 'questions'}`;
     $('#round-pts').hidden = !deckMusic;
     $('#round-pts').textContent = `${deckPts} of ${deckMax} points`;
+    const sh = $('#round-share'); sh.hidden = !shareHash; if (shareHash) sh.textContent = 'Copy link to this round';
   }
   if (mode === 'survival') {
     $('#round-name').textContent = 'Survival';
@@ -444,7 +454,7 @@ function render() {
     c.innerHTML = mode === 'deck'
       ? `<span class="chip">Round complete</span><p class="qtext">That's the whole round${deckMusic ? ` — ${deckPts} of ${deckMax} points` : ''}.</p><div class="row"><a class="btn main" href="${deckMusic ? '#music' : '#category'}" style="text-decoration:none;display:inline-flex;align-items:center">Pick another ${deckMusic ? 'round' : 'category'}</a><button class="btn" id="b-again">Play it again</button></div>`
       : `<p class="qtext">No questions match these settings.</p>`;
-    const a = $('#b-again'); if (a) a.onclick = () => startDeck(deckMusic ? deck.slice() : shuffle(deck.filter(x => !x.theme)), roundName);
+    const a = $('#b-again'); if (a) a.onclick = () => startDeck(deckMusic ? deck.slice() : shuffle(deck.filter(x => !x.theme)), roundName, shareHash);
     return;
   }
   const { set, sec, q, label } = cur;
@@ -620,8 +630,10 @@ function buildMusic() {
 function startMusicRound(r) {
   let extra = r.sec.name.replace(/^music\s*(round)?\s*[-–—:]*\s*/i, '').replace(/^\((.*)\)$/, '$1');
   if (r.sec.theme && extra.toLowerCase() === r.sec.theme.toLowerCase()) extra = '';
-  startDeck(r.items.slice(), `Music · ${fmt(r.set.date)}${extra ? ' · ' + extra : ''}`);
-  location.hash = 'play';
+  const hash = `round-${r.set.id}-${r.sec.num}`;
+  startDeck(r.items.slice(), `Music · ${fmt(r.set.date)}${extra ? ' · ' + extra : ''}`, hash);
+  if (location.hash !== '#' + hash) history.replaceState(null, '', '#' + hash);
+  go('play');
 }
 function paintMusic() {
   $('#m-rounds').innerHTML = MROUNDS.map((r, i) => {
@@ -812,8 +824,9 @@ function paintCats() {
 $('#c-q').oninput = paintCats;
 $('#v-category').addEventListener('click', e => {
   const t = e.target.closest('.tile'); if (!t) return;
-  if (t.dataset.g) { const g = GROUPS.find(x => x.key === t.dataset.g); startDeck(shuffle(g.items.slice()), `${g.title} · all nights`); location.hash = 'play'; }
-  else { const r = ROUNDS[+t.dataset.r]; startDeck(r.items.slice(), `${r.sec.name} · ${fmt(r.set.date)}`); location.hash = 'play'; }
+  const hash = t.dataset.g ? 'topic-' + encodeURIComponent(t.dataset.g)
+    : `round-${ROUNDS[+t.dataset.r].set.id}-${ROUNDS[+t.dataset.r].sec.num}`;
+  if (location.hash === '#' + hash) route(); else location.hash = hash;
 });
 
 /* ---------- archive ---------- */
@@ -877,7 +890,21 @@ function go(view) {
 }
 function route() {
   const h = location.hash.slice(1);
-  if (h.startsWith('set-')) { go('set'); paintSet(h.slice(4)); window.scrollTo(0, 0); }
+  if (h.startsWith('round-')) {
+    const cut = h.lastIndexOf('-'), b = SETS[h.slice(6, cut)], num = h.slice(cut + 1);
+    const sec = b && b.sections.find(s => s.num === num);
+    const items = sec ? ALL.filter(x => x.set === b && x.sec === sec && x.ok && (!x.music || Clips.available !== false)) : [];
+    if (items.length) {
+      const name = sec.kind === 'music' ? `Music · ${fmt(b.date)}` : `${sec.name} · ${fmt(b.date)}`;
+      startDeck(items, name, h); go('play'); window.scrollTo(0, 0);
+    } else { go('category'); paintCats(); }
+  }
+  else if (h.startsWith('topic-')) {
+    const g = GROUPS.find(x => x.key === decodeURIComponent(h.slice(6)));
+    if (g) { startDeck(shuffle(g.items.slice()), `${g.title} · all nights`, h); go('play'); window.scrollTo(0, 0); }
+    else { go('category'); paintCats(); }
+  }
+  else if (h.startsWith('set-')) { go('set'); paintSet(h.slice(4)); window.scrollTo(0, 0); }
   else if (h === 'category') { go('category'); paintCats(); }
   else if (h === 'archive') { go('archive'); }
   else if (h === 'music') { go('music'); paintMusic(); }
