@@ -38,7 +38,10 @@ const Matcher = (() => {
     return dist(a, b) <= Math.min(max ?? 99, allow(Math.max(a.length, b.length)));
   };
   // same words, each spelled close enough ("Jonny Cash" ~ "johnny cash"); or the same letters with different spacing ("pinkeye")
-  const sameWords = (A, B) => A.length === B.length ? A.every((a, i) => close(a, B[i])) : close(A.join(''), B.join(''), 1);
+  // different word counts only count when it is purely spacing: same total letters ("pinkeye" ~ "pink eye").
+  // Without the length guard, "B-Gap" matched "A Gap" (stop-word removal leaves "gap", and "bgap" is 1 edit away).
+  const sameWords = (A, B) => A.length === B.length ? A.every((a, i) => close(a, B[i]))
+    : A.join('').length === B.join('').length && close(A.join(''), B.join(''), 1);
 
   // does the typed text match one accepted variant?
   function matchOne(inp, variant, partialOK) {
