@@ -143,6 +143,37 @@ const Matcher = (() => {
     const need = any ? 1 : parts.length >= 5 ? parts.length - 1 : parts.length; // long lists: one miss is fine
     return { ok: got >= need, got: Math.min(got, parts.length), need: parts.length, any };
   }
-  return { check, norm, dist };
+  // does the typed text contain one accepted variant? Whole-text match, or every
+  // significant word of the variant appears (fuzzily) among the typed words.
+  function containsVariant(inp, variant) {
+    if (matchOne(inp, variant, true)) return true;
+    const A = sig(norm(inp)), B = sig(norm(variant));
+    return B.length > 0 && B.every(b => A.some(a => close(a, b, 1)));
+  }
+  const needMet = (inp, variants) => variants.some(v => containsVariant(inp, v));
+
+  // multi-blank questions: blanks = [{label, need: [[variants...], [variants...]]}]
+  // every blank must meet every need group (e.g. coach AND school in one blank)
+  function checkBlanks(inputs, blanks) {
+    let got = 0;
+    blanks.forEach((blank, i) => {
+      const inp = String(inputs[i] || '').trim();
+      if (inp && blank.need.every(variants => needMet(inp, variants))) got++;
+    });
+    return { ok: got === blanks.length, got, need: blanks.length };
+  }
+
+  // name-N-of-M list questions: list = {need, maxWrong, items: [[variants...], ...]}
+  function checkList(input, list) {
+    const pieces = String(input || '').split(/\s*[,;/&]\s*|\s+and\s+/i).map(s => s.trim()).filter(Boolean);
+    const hit = new Set(); let wrong = 0;
+    for (const p of pieces) {
+      const i = list.items.findIndex(variants => needMet(p, variants));
+      if (i >= 0) hit.add(i); else wrong++;
+    }
+    return { ok: hit.size >= list.need && wrong <= list.maxWrong, got: hit.size, need: list.need, wrong, maxWrong: list.maxWrong };
+  }
+
+  return { check, checkBlanks, checkList, norm, dist };
 })();
 if (typeof module !== 'undefined') module.exports = Matcher;

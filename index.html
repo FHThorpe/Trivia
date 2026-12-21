@@ -395,9 +395,20 @@ function next() {
 let result = null; // {ok, input, res, gaveUp, prevStreak, fixed}
 function submit(gaveUp) {
   if (result || !cur) return;
-  const input = gaveUp ? '' : $('#a-in').value.trim();
-  if (!gaveUp && !input) { $('#a-in').focus(); return; }
-  const res = gaveUp ? { ok: false } : Matcher.check(input, cur.q.a, { cat: `${cur.sec.name} ${cur.sec.orig || ''}`, q: cur.q.q, kind: cur.sec.kind });
+  let input, res;
+  if (!gaveUp && cur.q.blanks) {
+    const inputs = cur.q.blanks.map((_, i) => $(`#a-in-${i}`).value.trim());
+    const empty = inputs.findIndex(v => !v);
+    if (empty >= 0) { $(`#a-in-${empty}`).focus(); return; }
+    input = cur.q.blanks.map((b, i) => `${b.label}: ${inputs[i]}`).join(' · ');
+    res = Matcher.checkBlanks(inputs, cur.q.blanks);
+  } else {
+    input = gaveUp ? '' : $('#a-in').value.trim();
+    if (!gaveUp && !input) { $('#a-in').focus(); return; }
+    res = gaveUp ? { ok: false }
+      : cur.q.list ? Matcher.checkList(input, cur.q.list)
+      : Matcher.check(input, cur.q.a, { cat: `${cur.sec.name} ${cur.sec.orig || ''}`, q: cur.q.q, kind: cur.sec.kind });
+  }
   result = { ok: res.ok, input, res, gaveUp, prevStreak: state.s };
   if (mode === 'survival') { if (res.ok) run.streak++; else run.lost = true; }
   Stats.record(qid(cur), res.ok);
@@ -421,7 +432,8 @@ function verdict() {
   let head = ok ? (fixed ? 'Counted as right' : 'Correct!') : gaveUp ? 'Here it is' : 'Not quite';
   let note = '';
   if (res.tie) note = `You were off by ${res.off < 0.0005 ? '0' : (res.off * 100).toFixed(res.off < 0.1 ? 1 : 0)}%${ok ? ' — within 10%, close enough' : ''}.`;
-  else if (res.need > 1 && !gaveUp) note = `You named ${res.got} of ${res.need}.`;
+  else if (res.wrong != null && !gaveUp) note = `You named ${res.got} correct and ${res.wrong} wrong. Need ${res.need} correct and at most ${res.maxWrong} wrong.`;
+  else if (res.need > 1 && !gaveUp) note = cur.q.blanks ? `You got ${res.got} of ${res.need} blanks right.` : `You named ${res.got} of ${res.need}.`;
   else if (res.tooMany) note = 'That was a lot of guesses at once.';
   return `<div class="verdict ${ok ? 'yes' : 'no'}">
       <div class="vh">${head}</div>
@@ -470,8 +482,11 @@ function render() {
     ${tie && !result ? '<p class="tienote"><b>Within 10% counts.</b> Answer with a number. If the real answer is 200, anything from 180 to 220 is right.</p>' : ''}
     ${result ? verdict() : `
     <form class="answer" id="a-form" autocomplete="off">
-      <label for="a-in" class="lab">${tie ? 'Your best guess (a number, within 10% counts)' : 'Your answer'}</label>
-      <div class="arow"><input id="a-in" type="text" inputmode="${tie ? 'decimal' : 'text'}" enterkeyhint="go" spellcheck="false" autocapitalize="off" placeholder="${tie ? 'e.g. 250' : 'Type your answer'}"><button class="btn main" type="submit">Submit</button></div>
+      ${q.blanks ? q.blanks.map((b, i) => `
+      <label for="a-in-${i}" class="lab">${esc(b.label)}</label>
+      <div class="arow"><input id="a-in-${i}" type="text" enterkeyhint="${i < q.blanks.length - 1 ? 'next' : 'go'}" spellcheck="false" autocapitalize="off" placeholder="${esc(b.placeholder || 'Type your answer')}">${i === q.blanks.length - 1 ? '<button class="btn main" type="submit">Submit</button>' : ''}</div>`).join('') : `
+      <label for="a-in" class="lab">${tie ? 'Your best guess (a number, within 10% counts)' : q.list ? `Name ${q.list.need} (comma-separated; more than ${q.list.maxWrong} wrong counts as wrong)` : 'Your answer'}</label>
+      <div class="arow"><input id="a-in" type="text" inputmode="${tie ? 'decimal' : 'text'}" enterkeyhint="go" spellcheck="false" autocapitalize="off" placeholder="${tie ? 'e.g. 250' : q.list ? 'e.g. France, Italy, Japan, Canada, Norway' : 'Type your answer'}"><button class="btn main" type="submit">Submit</button></div>`}
       <div class="row">${mode === 'survival' ? '<button class="btn" type="button" id="b-give">Give up</button>' : '<button class="btn" type="button" id="b-give">Show answer</button><button class="btn" type="button" id="b-skip">Skip</button>'}</div>
     </form>`}
     <div class="cite"><span><b>Q ${esc(label)}</b> from <a href="#set-${esc(set.id)}">${esc(fmt(set.date))}</a></span><button class="rep" type="button" id="b-rep">Report a problem</button></div>`;
@@ -484,7 +499,7 @@ function render() {
     $('#a-form').onsubmit = e => { e.preventDefault(); submit(false); };
     $('#b-give').onclick = () => submit(true);
     const sk = $('#b-skip'); if (sk) sk.onclick = next;
-    if (!$('#v-play').hidden) $('#a-in').focus({ preventScroll: true });
+    if (!$('#v-play').hidden) $('#a-form input')?.focus({ preventScroll: true });
   }
 }
 $('#o-tie').onchange = $('#o-year').onchange = $('#o-music').onchange = () => mode === 'random' && nextRandom();
