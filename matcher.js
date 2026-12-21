@@ -141,7 +141,12 @@ const Matcher = (() => {
       else if (parts.length > 1 && variants.some(v => matchOne(inp, v, partialOK))) got++;
     }
     const need = any ? 1 : parts.length >= 5 ? parts.length - 1 : parts.length; // long lists: one miss is fine
-    return { ok: got >= need, got: Math.min(got, parts.length), need: parts.length, any };
+    // wrong-guess leniency scales with set size: at most 1 wrong on up to 4 parts, 2 on longer
+    const maxWrong = parts.length <= 4 ? 1 : 2;
+    const wrong = parts.length > 1 && !any
+      ? pieces.filter((p, i) => !used.has(i) && !parts.some(variants => variants.some(v => matchOne(p, v, partialOK)))).length
+      : 0;
+    return { ok: got >= need && wrong <= maxWrong, got: Math.min(got, parts.length), need: parts.length, any, wrong, maxWrong };
   }
   // does the typed text contain one accepted variant? Whole-text match, or every
   // significant word of the variant appears (fuzzily) among the typed words.

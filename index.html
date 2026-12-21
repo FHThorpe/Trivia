@@ -432,7 +432,8 @@ function verdict() {
   let head = ok ? (fixed ? 'Counted as right' : 'Correct!') : gaveUp ? 'Here it is' : 'Not quite';
   let note = '';
   if (res.tie) note = `You were off by ${res.off < 0.0005 ? '0' : (res.off * 100).toFixed(res.off < 0.1 ? 1 : 0)}%${ok ? ' — within 10%, close enough' : ''}.`;
-  else if (res.wrong != null && !gaveUp) note = `You named ${res.got} correct and ${res.wrong} wrong. Need ${res.need} correct and at most ${res.maxWrong} wrong.`;
+  else if (res.wrong != null && cur.q.list && !gaveUp) note = `You named ${res.got} correct and ${res.wrong} wrong. Need ${res.need} correct and at most ${res.maxWrong} wrong.`;
+  else if (res.wrong > res.maxWrong && !gaveUp) note = `You named ${res.got} of ${res.need}, but with ${res.wrong} wrong guesses (at most ${res.maxWrong} allowed).`;
   else if (res.need > 1 && !gaveUp) note = cur.q.blanks ? `You got ${res.got} of ${res.need} blanks right.` : `You named ${res.got} of ${res.need}.`;
   else if (res.tooMany) note = 'That was a lot of guesses at once.';
   return `<div class="verdict ${ok ? 'yes' : 'no'}">
