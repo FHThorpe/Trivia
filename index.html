@@ -70,6 +70,18 @@ main{padding-block:clamp(20px,3vw,40px) 60px}
 .cheer{display:inline-block;justify-self:start;background:var(--volt);color:#14213d;font-weight:800;font-size:15px;padding:4px 12px;border-radius:999px;animation:cheerpop .45s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes cheerpop{0%{transform:scale(.4) rotate(-4deg);opacity:0}60%{transform:scale(1.15) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.cheer{animation:none}}
+.confetti{position:relative;height:0;overflow:visible;pointer-events:none}
+.confetti i{position:absolute;left:24px;top:-6px;width:7px;height:10px;border-radius:2px;opacity:0;animation:confburst .9s ease-out both}
+@keyframes confburst{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--rot));opacity:0}}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}}
+#sc-s-wrap{position:relative}
+.flame{display:none;margin:0 auto;width:16px;height:22px;background:radial-gradient(circle at 50% 80%,#ffe259 0 22%,#ffa751 45%,#ff5e3a 75%,transparent 76%);border-radius:50% 50% 50% 50%/62% 62% 38% 38%;transform-origin:50% 90%;animation:flick .5s ease-in-out infinite alternate}
+@keyframes flick{from{transform:scale(var(--fs,1)) rotate(-3deg)}to{transform:scale(calc(var(--fs,1)*1.12)) rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){.flame{animation:none}}
+.foxpeek{position:fixed;right:18px;bottom:0;z-index:60;display:grid;justify-items:center;pointer-events:none;animation:foxpeek 3.4s ease-in-out both}
+.foxpeek .bubble{background:#fff;color:#14213d;font-weight:800;font-size:16px;padding:8px 14px;border-radius:16px;border:2px solid var(--cob2);margin-bottom:6px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+@keyframes foxpeek{0%{transform:translateY(110%)}12%{transform:translateY(0)}82%{transform:translateY(0)}100%{transform:translateY(110%)}}
+@media(prefers-reduced-motion:reduce){.foxpeek{animation:none}}
 .you{color:var(--mut);font-size:15px}
 .you b{color:var(--ink);font-weight:600}
 .verdict .val{font-family:Archivo,Inter,sans-serif;font-weight:800;font-size:clamp(22px,3vw,30px);color:var(--cob2);overflow-wrap:anywhere}
@@ -215,7 +227,7 @@ footer{color:var(--mut);font-size:14px;padding-block:24px 40px;border-top:1px so
      <div class="score">
       <div><b id="sc-r">0</b><span>right</span></div>
       <div><b id="sc-t">0</b><span>played</span></div>
-      <div><b id="sc-s">0</b><span>streak</span></div>
+      <div id="sc-s-wrap"><div class="flame" id="sc-flame"></div><b id="sc-s">0</b><span>streak</span></div>
      </div>
      <p class="muted" id="sc-best" style="margin:10px 0 0">Best streak this session: 0</p>
     </div>
@@ -429,6 +441,8 @@ function overrule() { // "I was right"
 function paintScore() {
   $('#sc-r').textContent = state.r; $('#sc-t').textContent = state.t; $('#sc-s').textContent = state.s;
   $('#sc-best').textContent = `Best streak this session: ${state.best}`;
+  const fl = $('#sc-flame');
+  if (fl) { fl.style.display = state.s >= 2 ? 'block' : 'none'; fl.style.setProperty('--fs', Math.min(0.7 + state.s * 0.18, 2.2)); }
 }
 function verdict() {
   const { ok, res, gaveUp, fixed, input } = result;
@@ -445,7 +459,15 @@ function verdict() {
     : state.s >= 3 ? 'You\'re heating up!'
     : state.s === 2 ? 'Two in a row. Keep it going!'
     : cheers[Math.floor(Math.random() * cheers.length)];
-  return `<div class="verdict ${ok ? 'yes' : 'no'}">
+  const confetti = !ok ? '' : `<div class="confetti" aria-hidden="true">${Array.from({ length: 14 }, () => {
+    const dx = Math.round((Math.random() - 0.3) * 220), dy = Math.round(30 + Math.random() * 90);
+    const colors = ['#d4ff3a', '#ff5e3a', '#ffa751', '#4ee08f', '#5aa2ff', '#ff6ec7'];
+    return `<i style="--dx:${dx}px;--dy:${dy}px;--rot:${Math.round(Math.random() * 540 - 270)}deg;background:${colors[Math.floor(Math.random() * colors.length)]};animation-delay:${(Math.random() * 0.12).toFixed(2)}s"></i>`;
+  }).join('')}</div>`;
+  const fox = ok && state.s > 0 && state.s % 5 === 0 ? `<div class="foxpeek" aria-hidden="true"><div class="bubble">Wow, ${state.s} in a row!</div>
+    <svg width="110" height="96" viewBox="0 0 110 96"><polygon points="18,38 30,4 46,30" fill="#e86a17"/><polygon points="92,38 80,4 64,30" fill="#e86a17"/><polygon points="24,34 31,14 42,29" fill="#7a3405"/><polygon points="86,34 79,14 68,29" fill="#7a3405"/><ellipse cx="55" cy="58" rx="42" ry="36" fill="#f07d1a"/><path d="M20 62 Q55 108 90 62 Q74 88 55 88 Q36 88 20 62Z" fill="#fff4e6"/><circle cx="39" cy="54" r="4.5" fill="#14213d"/><circle cx="71" cy="54" r="4.5" fill="#14213d"/><ellipse cx="55" cy="74" rx="6" ry="4.5" fill="#14213d"/><path d="M55 78 Q55 84 47 85 M55 78 Q55 84 63 85" stroke="#14213d" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></div>` : '';
+  return `${fox}<div class="verdict ${ok ? 'yes' : 'no'}">
+      ${confetti}
       ${cheer ? `<div class="cheer">${esc(cheer)}</div>` : ''}
       <div class="vh">${head}</div>
       ${input ? `<div class="you">You said: <b>${esc(input)}</b></div>` : ''}
