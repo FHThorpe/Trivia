@@ -67,6 +67,9 @@ main{padding-block:clamp(20px,3vw,40px) 60px}
 .vh{font-family:Archivo,Inter,sans-serif;font-weight:900;font-size:26px}
 .verdict.yes .vh{color:var(--good)}
 .verdict.no .vh{color:var(--bad)}
+.cheer{display:inline-block;justify-self:start;background:var(--volt);color:#14213d;font-weight:800;font-size:15px;padding:4px 12px;border-radius:999px;animation:cheerpop .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes cheerpop{0%{transform:scale(.4) rotate(-4deg);opacity:0}60%{transform:scale(1.15) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.cheer{animation:none}}
 .you{color:var(--mut);font-size:15px}
 .you b{color:var(--ink);font-weight:600}
 .verdict .val{font-family:Archivo,Inter,sans-serif;font-weight:800;font-size:clamp(22px,3vw,30px);color:var(--cob2);overflow-wrap:anywhere}
@@ -436,7 +439,14 @@ function verdict() {
   else if (res.wrong > res.maxWrong && !gaveUp) note = `You named ${res.got} of ${res.need}, but with ${res.wrong} wrong guesses (at most ${res.maxWrong} allowed).`;
   else if (res.need > 1 && !gaveUp) note = cur.q.blanks ? `You got ${res.got} of ${res.need} blanks right.` : `You named ${res.got} of ${res.need}.`;
   else if (res.tooMany) note = 'That was a lot of guesses at once.';
+  const cheers = ['Yay! Nice job!', 'You got it!', 'Nice one!', 'That\'s right!'];
+  const cheer = !ok ? '' : state.s >= 7 ? `${state.s} in a row. Unstoppable!`
+    : state.s >= 5 ? `${state.s} in a row. You are on fire!`
+    : state.s >= 3 ? 'You\'re heating up!'
+    : state.s === 2 ? 'Two in a row. Keep it going!'
+    : cheers[Math.floor(Math.random() * cheers.length)];
   return `<div class="verdict ${ok ? 'yes' : 'no'}">
+      ${cheer ? `<div class="cheer">${esc(cheer)}</div>` : ''}
       <div class="vh">${head}</div>
       ${input ? `<div class="you">You said: <b>${esc(input)}</b></div>` : ''}
       <div class="lab">Answer</div><div class="val">${esc(cur.q.a)}</div>
