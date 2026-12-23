@@ -45,7 +45,10 @@ const Matcher = (() => {
 
   // does the typed text match one accepted variant?
   function matchOne(inp, variant, partialOK) {
-    const A = sig(norm(inp)), B = sig(norm(variant));
+    // trailing "style"/"pizza" is decoration, not identity: "Detroit style" ~ "Detroit",
+    // "New Haven" ~ "New Haven-style pizza" (regional pizza styles section)
+    const trimStyle = toks => { const t = [...toks]; while (t.length > 1 && (t[t.length - 1] === 'style' || t[t.length - 1] === 'pizza')) t.pop(); return t; };
+    const A = trimStyle(sig(norm(inp))), B = trimStyle(sig(norm(variant)));
     if (!A.length || !B.length) return false;
     if (sameWords(A, B)) return true;
     if (!partialOK) return false;
