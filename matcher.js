@@ -76,7 +76,8 @@ const Matcher = (() => {
     const tb = chunks.findIndex(c => /^tie\s*break/i.test(c) || /^simon says\b/i.test(c) || /^-{3,}/.test(c) || /^anagrams\b[^/]*:/i.test(c));
     if (tb > 0) chunks = chunks.slice(0, tb); // embedded host notes (tie-breaks, Simon Says, section dividers) are not answer variants
     chunks = chunks.filter(c => !/\b(accept|answers?|acceptable)\b/i.test(c) || chunks.length === 1);
-    const alts = chunks.flatMap(c => c.split(/\s+(?:or|OR)\s+|;\s*/));
+    // ", or" is an Oxford-comma list ("education, employment, or training"), not an alternative
+    const alts = chunks.flatMap(c => c.split(/(?<!,)\s+(?:or|OR)\s+|;\s*/));
     const variantsOf = s => {
       const out = new Set([s]);
       const noPar = s.replace(/\([^)]*\)/g, ' ').trim();
@@ -133,7 +134,9 @@ const Matcher = (() => {
     if (pieces.length < parts.length && parts.every(v => !/\s/.test(v[0]))) pieces = inp.split(/[\s,;/&]+/).filter(Boolean);
     // typed the whole answer in one go (e.g. a list without commas)
     const whole = String(answer).split(/\s\/\s/).find(c => !/\baccept/i.test(c)) || '';
-    if (parts.length > 1 && matchOne(inp.replace(/[,;/]/g, ' '), whole.replace(/\([^)]*\)/g, ' ').replace(/[,;/]/g, ' '), false))
+    const flat = s => s.replace(/\([^)]*\)/g, ' ').replace(/[,;/]/g, ' ');
+    const noOr = s => s.replace(/\bor\b/gi, ' '); // Oxford-comma "or" may be typed or dropped
+    if (parts.length > 1 && (matchOne(flat(inp), flat(whole), false) || matchOne(noOr(flat(inp)), noOr(flat(whole)), false)))
       return { ok: true, got: parts.length, need: parts.length };
     if (pieces.length > parts.length + 2) return { ok: false, got: 0, need: parts.length, tooMany: true };
     let got = 0;
