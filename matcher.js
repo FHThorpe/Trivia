@@ -11,6 +11,7 @@ const Matcher = (() => {
       .replace(/&/g, ' and ').replace(/['’`]/g, '').replace(/[^a-z0-9.]+/g, ' ').replace(/(?<!\d)\.|\.(?!\d)/g, ' ');
     return s.split(/\s+/).filter(Boolean).flatMap(t => {
       t = t.replace(/^(\d+)(st|nd|rd|th)$/, '$1');
+      if (t === 'versus' || t === 'vs') return ['v']; // "Roe versus Wade" ~ "Roe v. Wade"
       if (t in NUM) return [String(NUM[t])];
       if (t in ROMAN) return [String(ROMAN[t])];
       if (t in STATES && STATES[t].includes(' ')) return STATES[t].split(' '); // ny -> new york
