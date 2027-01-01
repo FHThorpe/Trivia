@@ -333,11 +333,11 @@ function build(bank) {
       for (const q of s.questions) {
         const music = s.kind === 'music';
         const ok = music ? !!q.title : !(q.flags || []).some(f => BLOCK.includes(f)) && !s.img;
-        ALL.push({ set: b, sec: s, q, ok, music, label: `${s.num}.${q.n}` });
+        ALL.push({ set: b, sec: s, q, ok, music, hold: !!b.hold, label: `${s.num}.${q.n}` });
       }
     }
   }
-  const playable = ALL.filter(x => x.ok && !x.music).length, songs = ALL.filter(x => x.ok && x.music).length;
+  const playable = ALL.filter(x => x.ok && !x.music && !x.hold).length, songs = ALL.filter(x => x.ok && x.music && !x.hold).length;
   $('#stat').innerHTML = `<b>${BANK.length}</b> trivia nights · <b>${playable.toLocaleString()}</b> playable questions · <b>${songs}</b> songs`;
 }
 
@@ -346,7 +346,7 @@ function pool() {
   const tie = $('#o-tie').checked, yr = $('#o-year').checked, mus = $('#o-music').checked && Clips.available !== false;
   const now = new Date(); const cut = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
   const cutS = `${cut.getFullYear()}-${String(cut.getMonth()+1).padStart(2,'0')}-${String(cut.getDate()).padStart(2,'0')}`;
-  return ALL.filter(x => x.ok && (mus || !x.music) && (tie || x.sec.kind !== 'tiebreak') && (!yr || x.set.date >= cutS));
+  return ALL.filter(x => x.ok && !x.hold && (mus || !x.music) && (tie || x.sec.kind !== 'tiebreak') && (!yr || x.set.date >= cutS));
 }
 function startRandom() {
   mode = 'random'; roundName = '';
@@ -659,11 +659,11 @@ function renderTheme(c) {
 }
 let MROUNDS = [];
 function buildMusic() {
-  for (const b of BANK) for (const s of b.sections) {
+  for (const b of BANK) { if (b.hold) continue; for (const s of b.sections) {
     if (s.kind !== 'music') continue;
     const items = ALL.filter(x => x.sec === s && x.ok);
     if (items.length) MROUNDS.push({ set: b, sec: s, items });
-  }
+  } }
 }
 function startMusicRound(r) {
   let extra = r.sec.name.replace(/^music\s*(round)?\s*[-–—:]*\s*/i, '').replace(/^\((.*)\)$/, '$1');
@@ -761,7 +761,7 @@ let run = null; // {streak, seen:Set, over, submitted}
 const LSB = 'ft-surv-best', LSN = 'ft-surv-name';
 const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-const survPool = () => ALL.filter(x => x.ok && !x.music && x.sec.kind !== 'tiebreak');
+const survPool = () => ALL.filter(x => x.ok && !x.hold && !x.music && x.sec.kind !== 'tiebreak');
 function startSurvival() {
   mode = 'survival'; run = { streak: 0, seen: new Set(), over: false };
   $('#p-round').hidden = false; $('#p-opts').hidden = true; $('#round-pts').hidden = true;
@@ -838,7 +838,7 @@ function renderGameOver(c) {
 let GROUPS = [], ROUNDS = [];
 function buildCats() {
   const g = new Map();
-  for (const b of BANK) for (const s of b.sections) {
+  for (const b of BANK) { if (b.hold) continue; for (const s of b.sections) {
     if (s.kind !== 'category' && s.kind !== 'bonus') continue;
     const items = ALL.filter(x => x.sec === s && x.ok);
     if (!items.length) continue;
@@ -846,7 +846,7 @@ function buildCats() {
     const k = s.topic || 'Mixed bag';
     if (!g.has(k)) g.set(k, { key: k, title: k, rounds: [] });
     g.get(k).rounds.push({ set: b, sec: s, items });
-  }
+  } }
   GROUPS = [...g.values()].map(e => ({ ...e, items: e.rounds.flatMap(r => r.items) }))
     .sort((a, b) => (a.key === 'Mixed bag') - (b.key === 'Mixed bag') || b.items.length - a.items.length);
 }
@@ -875,7 +875,7 @@ function paintArchive() {
     <div class="year"><h2>${y}</h2><div class="nights">${by[y].map(b => {
       const n = b.sections.reduce((t, s) => t + s.questions.length, 0);
       const cats = b.sections.filter(s => s.kind === 'category' || s.kind === 'music').map(s => s.name).join(' · ');
-      return `<a class="night" href="#set-${esc(b.id)}"><b>${esc(fmt(b.date))}</b><p>${esc(cats)}</p><p>${n} questions</p></a>`;
+      return `<a class="night" href="#set-${esc(b.id)}"><b>${esc(fmt(b.date))}</b><p>${esc(cats)}</p><p>${n} questions${b.hold ? ' · not in question pool yet' : ''}</p></a>`;
     }).join('')}</div></div>`).join('');
 }
 function paintSet(id) {
