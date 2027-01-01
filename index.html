@@ -353,11 +353,24 @@ function startRandom() {
   $('#p-round').hidden = true; $('#p-opts').hidden = false;
   nextRandom();
 }
+// shuffle bag: every eligible question comes up once before any repeat, per session.
+// Changing pool options folds newly eligible unseen questions into the bag.
+let randBag = [], randSeen = new Set(), randKey = '';
 function nextRandom() {
   const p = pool();
   if (!p.length) { cur = null; render(); return; }
-  let pick; do { pick = p[Math.floor(Math.random() * p.length)]; } while (p.length > 1 && cur && pick === cur);
-  cur = pick; result = null; render();
+  const key = [$('#o-tie').checked, $('#o-year').checked, $('#o-music').checked].join('|');
+  if (key !== randKey) {
+    randKey = key;
+    const inPool = new Set(p), inBag = new Set(randBag);
+    randBag = shuffle([...randBag.filter(x => inPool.has(x)), ...p.filter(x => !randSeen.has(x) && !inBag.has(x))]);
+  }
+  if (!randBag.length) { // whole pool seen this session: reshuffle all, avoiding an immediate repeat
+    randSeen = new Set();
+    randBag = shuffle(p.slice());
+    if (randBag.length > 1 && randBag[randBag.length - 1] === cur) [randBag[0], randBag[randBag.length - 1]] = [randBag[randBag.length - 1], randBag[0]];
+  }
+  cur = randBag.pop(); randSeen.add(cur); result = null; render();
 }
 let deckPts = 0, deckMax = 0, deckMusic = false;
 // after the last song of a complete music round, add a "guess the theme" step
@@ -763,13 +776,12 @@ const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { r
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const survPool = () => ALL.filter(x => x.ok && !x.hold && !x.music && x.sec.kind !== 'tiebreak');
 function startSurvival() {
-  mode = 'survival'; run = { streak: 0, seen: new Set(), over: false };
+  mode = 'survival'; run = { streak: 0, seen: new Set(), over: false, bag: shuffle(survPool()) };
   $('#p-round').hidden = false; $('#p-opts').hidden = true; $('#round-pts').hidden = true;
   nextSurvival();
 }
 function nextSurvival() {
-  const p = survPool().filter(x => !run.seen.has(x));
-  cur = p[Math.floor(Math.random() * p.length)] || null; result = null;
+  cur = run.bag.pop() || null; result = null; // shuffled deck: no repeats in a run
   if (cur) run.seen.add(cur);
   render();
 }
